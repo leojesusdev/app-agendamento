@@ -1287,7 +1287,12 @@ export default function AdminDashboard() {
                   : "grid-cols-1"
               }`}
             >
-              {groupedByBarber.map(({ barber, items }) => (
+              {groupedByBarber.map(({ barber, items }) => {
+                const activeItems = items.filter((a) => a.status === "CONFIRMED");
+                const completedItems = items.filter((a) => a.status === "COMPLETED");
+                const canceledItems = items.filter((a) => a.status === "CANCELED");
+
+                return (
                 <div
                   key={barber.id}
                   className="bg-[#27272A] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col"
@@ -1317,88 +1322,187 @@ export default function AdminDashboard() {
                         )}
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-[#121212] border border-zinc-800 text-xs font-semibold text-[#D97706] shrink-0">
-                      {items.length} {items.length === 1 ? "agend." : "agends."}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {activeItems.length > 0 && (
+                        <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-[#D97706]/50 text-[11px] font-semibold text-amber-300 flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3 text-[#D97706]" />
+                          {activeItems.length} pendente{activeItems.length > 1 ? "s" : ""}
+                        </span>
+                      )}
+                      <span className="px-2.5 py-1 rounded-full bg-[#121212] border border-zinc-800 text-xs font-semibold text-zinc-300">
+                        {items.length} total
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Barber Appointments */}
-                  <div className="p-3.5 space-y-2.5 flex-1">
+                  {/* Barber Appointments separated by status */}
+                  <div className="p-3.5 space-y-4 flex-1">
                     {items.length === 0 ? (
                       <div className="py-8 text-center text-xs text-zinc-500">
                         Nenhum agendamento para {barber.name} neste filtro.
                       </div>
                     ) : (
-                      items.map((appt) => (
-                        <div
-                          key={appt.id}
-                          className="bg-[#121212] border border-zinc-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs sm:text-sm font-bold text-[#D97706]">
-                                {formatDateBR(appt.date)} • {appt.startTime}–{appt.endTime}
-                              </span>
-                              <span
-                                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                                  appt.status === "CONFIRMED"
-                                    ? "bg-amber-500/15 text-amber-300"
-                                    : appt.status === "COMPLETED"
-                                    ? "bg-emerald-500/15 text-emerald-300"
-                                    : "bg-red-500/15 text-red-300"
-                                }`}
-                              >
-                                {appt.status === "CONFIRMED"
-                                  ? "Confirmado"
-                                  : appt.status === "COMPLETED"
-                                  ? "Concluído"
-                                  : "Cancelado"}
-                              </span>
-                            </div>
-                            <p className="font-semibold text-sm text-[#F4F4F5]">
-                              {appt.customerName}{" "}
-                              <span className="text-xs font-normal text-zinc-400">
-                                ({appt.customerPhone})
-                              </span>
-                            </p>
-                            <p className="text-xs text-zinc-300">
-                              {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
-                              <strong className="text-[#D97706]">
-                                {formatPrice(appt.totalPriceCents)}
-                              </strong>
-                            </p>
+                      <>
+                        {/* 1. AGENDAMENTOS ATIVOS (NÃO FINALIZADOS) */}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] uppercase tracking-wider font-bold text-[#D97706] flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5" />
+                              Agendamentos Ativos ({activeItems.length})
+                            </span>
                           </div>
 
-                          {appt.status === "CONFIRMED" && (
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateAppointmentStatus(appt.id, "COMPLETED")
-                                }
-                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
+                          {activeItems.length === 0 ? (
+                            <p className="text-xs text-zinc-500 bg-[#121212]/60 border border-zinc-800/80 rounded-xl px-3 py-2.5">
+                              Nenhum serviço pendente de finalização.
+                            </p>
+                          ) : (
+                            activeItems.map((appt) => (
+                              <div
+                                key={appt.id}
+                                className="bg-[#121212] border border-amber-500/35 border-l-4 border-l-[#D97706] rounded-xl p-3.5 space-y-2.5"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Concluir
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateAppointmentStatus(appt.id, "CANCELED")
-                                }
-                                className="px-2.5 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                Cancelar
-                              </button>
-                            </div>
+                                {/* Pending alert banner */}
+                                <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-[#D97706]/30 text-[11px] text-amber-200 flex items-center gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                                  <span>
+                                    Serviço ainda não finalizado — clique em{" "}
+                                    <strong>Concluir</strong> após o atendimento.
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="space-y-1 min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-xs sm:text-sm font-bold text-[#D97706]">
+                                        {formatDateBR(appt.date)} • {appt.startTime}–
+                                        {appt.endTime}
+                                      </span>
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-500/15 text-amber-300">
+                                        Confirmado
+                                      </span>
+                                    </div>
+                                    <p className="font-semibold text-sm text-[#F4F4F5]">
+                                      {appt.customerName}{" "}
+                                      <span className="text-xs font-normal text-zinc-400">
+                                        ({appt.customerPhone})
+                                      </span>
+                                    </p>
+                                    <p className="text-xs text-zinc-300">
+                                      {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
+                                      <strong className="text-[#D97706]">
+                                        {formatPrice(appt.totalPriceCents)}
+                                      </strong>
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAppointmentStatus(appt.id, "COMPLETED")
+                                      }
+                                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      Concluir
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAppointmentStatus(appt.id, "CANCELED")
+                                      }
+                                      className="px-2.5 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1"
+                                    >
+                                      <XCircle className="w-3.5 h-3.5" />
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))
                           )}
                         </div>
-                      ))
+
+                        {/* 2. CONCLUÍDOS */}
+                        {completedItems.length > 0 && (
+                          <div className="pt-3 border-t border-zinc-800 space-y-2">
+                            <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-400 flex items-center gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Concluídos ({completedItems.length})
+                            </span>
+                            {completedItems.map((appt) => (
+                              <div
+                                key={appt.id}
+                                className="bg-[#121212]/80 border border-emerald-500/20 rounded-xl p-3 space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-xs font-semibold text-zinc-200">
+                                    {formatDateBR(appt.date)} • {appt.startTime}–
+                                    {appt.endTime}
+                                  </span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-300">
+                                    Concluído
+                                  </span>
+                                </div>
+                                <p className="text-sm font-medium text-zinc-200">
+                                  {appt.customerName}{" "}
+                                  <span className="text-xs font-normal text-zinc-500">
+                                    ({appt.customerPhone})
+                                  </span>
+                                </p>
+                                <p className="text-xs text-zinc-400">
+                                  {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
+                                  <strong className="text-emerald-400">
+                                    {formatPrice(appt.totalPriceCents)}
+                                  </strong>
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* 3. CANCELADOS */}
+                        {canceledItems.length > 0 && (
+                          <div className="pt-3 border-t border-zinc-800 space-y-2">
+                            <span className="text-[11px] uppercase tracking-wider font-bold text-red-400 flex items-center gap-1.5">
+                              <XCircle className="w-3.5 h-3.5" />
+                              Cancelados ({canceledItems.length})
+                            </span>
+                            {canceledItems.map((appt) => (
+                              <div
+                                key={appt.id}
+                                className="bg-[#121212]/50 border border-red-500/20 rounded-xl p-3 space-y-1 opacity-70"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-xs font-semibold text-zinc-400 line-through">
+                                    {formatDateBR(appt.date)} • {appt.startTime}–
+                                    {appt.endTime}
+                                  </span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-red-500/15 text-red-300">
+                                    Cancelado
+                                  </span>
+                                </div>
+                                <p className="text-sm font-medium text-zinc-400">
+                                  {appt.customerName}{" "}
+                                  <span className="text-xs font-normal text-zinc-500">
+                                    ({appt.customerPhone})
+                                  </span>
+                                </p>
+                                <p className="text-xs text-zinc-500">
+                                  {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
+                                  {formatPrice(appt.totalPriceCents)}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
