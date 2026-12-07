@@ -116,11 +116,24 @@ model WhatsAppMessage {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String               @id @default(cuid())
+  email        String               @unique
   name         String
   passwordHash String
-  createdAt    DateTime @default(now())
+  resetTokens  PasswordResetToken[]
+  createdAt    DateTime             @default(now())
+}
+
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([adminUserId])
 }
 
 model Subscription {

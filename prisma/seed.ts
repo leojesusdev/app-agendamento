@@ -1,5 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -133,20 +132,6 @@ async function main() {
           sortOrder: 7,
         },
       ],
-    });
-  }
-
-  const existingAdmin = await prisma.adminUser.findUnique({
-    where: { email: "admin@navalhaebrasa.com.br" },
-  });
-  if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash("admin123", 10);
-    await prisma.adminUser.create({
-      data: {
-        email: "admin@navalhaebrasa.com.br",
-        name: "Administrador Navalha & Brasa",
-        passwordHash,
-      },
     });
   }
 

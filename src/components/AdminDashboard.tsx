@@ -145,8 +145,18 @@ function getInitials(name: string) {
 export default function AdminDashboard() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [email, setEmail] = useState("admin@navalhaebrasa.com.br");
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "forgot">("login");
+
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [setupName, setSetupName] = useState("");
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotFeedback, setForgotFeedback] = useState<{
+    text: string;
+    previewUrl?: string;
+  } | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -278,7 +288,13 @@ export default function AdminDashboard() {
       const res = await fetch("/api/admin/me");
       if (res.ok) {
         const data = await res.json();
-        setUser(data.user);
+        if (data.authenticated && data.user) {
+          setUser(data.user);
+          setNeedsSetup(false);
+        } else {
+          setUser(null);
+          setNeedsSetup(Boolean(data.needsSetup));
+        }
       } else {
         setUser(null);
       }
@@ -357,6 +373,71 @@ export default function AdminDashboard() {
       }
       setUser(data.user);
       setPassword("");
+    } catch {
+      setLoginError("Erro de conexão.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleFirstSetup(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    if (password.length < 6) {
+      setLoginError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (password !== setupConfirmPassword) {
+      setLoginError("A confirmação da senha não confere.");
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: setupName || "Administrador",
+          email,
+          password,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Não foi possível criar o acesso.");
+        return;
+      }
+      setNeedsSetup(false);
+      setUser(data.user);
+      setPassword("");
+      setSetupConfirmPassword("");
+    } catch {
+      setLoginError("Erro de conexão.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setForgotFeedback(null);
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Não foi possível enviar o link.");
+        return;
+      }
+      setForgotFeedback({
+        text: data.message,
+        previewUrl: data.previewUrl,
+      });
     } catch {
       setLoginError("Erro de conexão.");
     } finally {
@@ -701,9 +782,19 @@ export default function AdminDashboard() {
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center mb-3 shadow-lg shadow-[#D97706]/25">
               <Flame className="w-7 h-7 text-white" />
             </div>
-            <h1 className="font-serif text-2xl font-bold">Painel Administrativo</h1>
+            <h1 className="font-serif text-2xl font-bold">
+              {needsSetup
+                ? "Primeiro Acesso"
+                : authMode === "forgot"
+                ? "Recuperar Senha"
+                : "Painel Administrativo"}
+            </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              Barbearia Navalha &amp; Brasa
+              {needsSetup
+                ? "Cadastre seu e-mail e senha de administrador para começar"
+                : authMode === "forgot"
+                ? "Informe seu e-mail cadastrado para receber o link de redefinição"
+                : "Barbearia Navalha & Brasa"}
             </p>
           </div>
 
@@ -713,49 +804,172 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs text-zinc-300 font-medium mb-1">
-                E-mail
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-300 font-medium mb-1">
-                Senha
-              </label>
-              <input
-                type="password"
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
-            >
-              <Lock className="w-4 h-4" />
-              {loginLoading ? "Entrando..." : "Entrar no Painel"}
-            </button>
-          </form>
+          {needsSetup ? (
+            <form onSubmit={handleFirstSetup} className="space-y-4">
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  Seu Nome
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: João Silva"
+                  value={setupName}
+                  onChange={(e) => setSetupName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  E-mail de Acesso
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="seu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  Crie uma Senha (mín. 6 caracteres)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  Confirmar Senha
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  value={setupConfirmPassword}
+                  onChange={(e) => setSetupConfirmPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <Lock className="w-4 h-4" />
+                {loginLoading ? "Cadastrando..." : "Cadastrar e Entrar"}
+              </button>
+            </form>
+          ) : authMode === "forgot" ? (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              {forgotFeedback && (
+                <div className="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs space-y-2">
+                  <p>{forgotFeedback.text}</p>
+                  {forgotFeedback.previewUrl && (
+                    <a
+                      href={forgotFeedback.previewUrl}
+                      className="inline-block underline font-semibold text-[#D97706] break-all"
+                    >
+                      Abrir link de redefinição agora
+                    </a>
+                  )}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  E-mail cadastrado
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="seu@email.com"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm transition"
+              >
+                {loginLoading ? "Enviando..." : "Enviar Link de Recuperação"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setLoginError(null);
+                  setForgotFeedback(null);
+                }}
+                className="w-full py-2 text-xs text-zinc-400 hover:text-zinc-200 transition"
+              >
+                Voltar para o login
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                  E-mail
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="seu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs text-zinc-300 font-medium">
+                    Senha
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("forgot");
+                      setForgotEmail(email);
+                      setLoginError(null);
+                      setForgotFeedback(null);
+                    }}
+                    className="text-[11px] text-[#D97706] hover:underline"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <Lock className="w-4 h-4" />
+                {loginLoading ? "Entrando..." : "Entrar no Painel"}
+              </button>
+            </form>
+          )}
 
-          <div className="mt-5 p-3 rounded-xl bg-[#18181B] border border-zinc-800 text-[11px] text-zinc-400 text-center">
-            Acesso padrão inicial:{" "}
-            <strong className="text-zinc-200">admin@navalhaebrasa.com.br</strong> /{" "}
-            <strong className="text-zinc-200">admin123</strong>
-          </div>
-
-          <div className="mt-4 text-center">
+          <div className="mt-5 text-center">
             <Link
               href="/"
               className="text-xs text-zinc-400 hover:text-[#D97706] inline-flex items-center gap-1"
