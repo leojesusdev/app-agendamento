@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/tokens";
+import { requireActiveSubscription } from "@/lib/subscription";
+import { getAppBaseUrl, sendAppointmentCancellation } from "@/lib/whatsapp";
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+  const blocked = await requireActiveSubscription();
+  if (blocked) return blocked;
+
+  const { id } = await context.params;
+  const body = await req.json();
+  const status = String(body.status || "");
+
+  if (!["CONFIRMED", "COMPLETED", "CANCELED"].includes(status)) {
+    return NextResponse.json({ error: "Status inválido." }, { status: 400 });
+  }
+
+  const existing = await prisma.appointment.findUnique({
+    where: { id },
+    include: { barber: true },
+  });
+
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Agendamento não encontrado." },
+      { status: 404 }
+    );
+  }
+
+  const updated = await prisma.appointment.update({
+    where: { id },
+    data: { status },
+    include: { barber: true, services: true },
+  });
+
+  if (status === "CANCELED" && existing.status !== "CANCELED") {
+    const config = await prisma.barbershopConfig.findUnique({
+      where: { id: "default" },
+    });
+    await sendAppointmentCancellation({
+      customerName: updated.customerName,
+      customerPhone: updated.customerPhone,
+      barberName: updated.barber.name,
+      date: updated.date,
+      startTime: updated.startTime,
+      barbershopName: config?.name || "Barbearia Navalha & Brasa",
+      baseUrl: getAppBaseUrl(req.url),
+    });
+  }
+
+  return NextResponse.json({ appointment: updated });
+}

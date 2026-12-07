@@ -1,0 +1,1984 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Flame,
+  Calendar,
+  Scissors,
+  Users,
+  Settings,
+  MessageCircle,
+  LogOut,
+  CheckCircle2,
+  XCircle,
+  Plus,
+  Trash2,
+  Save,
+  Lock,
+  ArrowLeft,
+  Clock,
+  RefreshCw,
+  Pencil,
+  Upload,
+  X,
+  Image as ImageIcon,
+  BarChart3,
+  CreditCard,
+  Headphones,
+  AlertTriangle,
+} from "lucide-react";
+import BusinessDashboard from "@/components/BusinessDashboard";
+import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
+import SupportTab from "@/components/SupportTab";
+
+interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+interface Barber {
+  id: string;
+  name: string;
+  specialty: string;
+  bio: string;
+  photoUrl: string | null;
+  commissionPct: number;
+  workStart: string;
+  workEnd: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+  active: boolean;
+}
+
+interface Service {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  costCents: number;
+  durationMin: number;
+  active: boolean;
+}
+
+interface Appointment {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  totalPriceCents: number;
+  totalDurationMin: number;
+  status: "CONFIRMED" | "COMPLETED" | "CANCELED";
+  barber: { id: string; name: string };
+  services: Array<{ id: string; serviceName: string; priceCents: number }>;
+}
+
+interface BarberBlock {
+  id: string;
+  barberId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  reason: string | null;
+  barber: { id: string; name: string };
+}
+
+interface OpeningDay {
+  label: string;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+interface ConfigData {
+  name: string;
+  slogan: string;
+  address: string;
+  logoUrl: string | null;
+  whatsappNumber: string;
+  welcomeMessage: string;
+  cancelNoticeHours: number;
+  whatsappProvider: string;
+  openingHours: Record<string, OpeningDay>;
+}
+
+interface WhatsAppLog {
+  id: string;
+  phone: string;
+  direction: "INBOUND" | "OUTBOUND";
+  body: string;
+  provider: string;
+  status: string;
+  createdAt: string;
+}
+
+function formatPrice(cents: number) {
+  return (cents / 100).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function formatDateBR(dateStr: string) {
+  const [y, m, d] = dateStr.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function getTodayStr() {
+  const dt = new Date();
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function getInitials(name: string) {
+  return name
+    .replace(/"[^"]*"/g, "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+}
+
+export default function AdminDashboard() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [email, setEmail] = useState("admin@navalhaebrasa.com.br");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [tab, setTab] = useState<
+    | "dashboard"
+    | "agenda"
+    | "services"
+    | "barbers"
+    | "config"
+    | "whatsapp"
+    | "subscription"
+    | "support"
+  >("dashboard");
+  const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  // Data
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [blocks, setBlocks] = useState<BarberBlock[]>([]);
+  const [config, setConfig] = useState<ConfigData | null>(null);
+  const [logs, setLogs] = useState<WhatsAppLog[]>([]);
+
+  // Agenda filters
+  const [filterDate, setFilterDate] = useState<string>("");
+  const [filterBarberId, setFilterBarberId] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+
+  // Edit Service state
+  const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
+  const [editSvcForm, setEditSvcForm] = useState({
+    name: "",
+    description: "",
+    priceReais: "",
+    costReais: "0,00",
+    durationMin: "30",
+  });
+
+  // New Service form
+  const [newSvc, setNewSvc] = useState({
+    name: "",
+    description: "",
+    priceReais: "45",
+    costReais: "0",
+    durationMin: "30",
+  });
+
+  // Edit Barber state
+  const [editingBarberId, setEditingBarberId] = useState<string | null>(null);
+  const [editBarberForm, setEditBarberForm] = useState({
+    name: "",
+    specialty: "",
+    bio: "",
+    photoUrl: "",
+    commissionPct: "0",
+    workStart: "09:00",
+    workEnd: "19:00",
+    breakStart: "",
+    breakEnd: "",
+  });
+
+  // New Barber form
+  const [newBarber, setNewBarber] = useState({
+    name: "",
+    specialty: "",
+    bio: "",
+    photoUrl: "",
+    commissionPct: "0",
+    workStart: "09:00",
+    workEnd: "19:00",
+    breakStart: "12:00",
+    breakEnd: "13:00",
+  });
+
+  // New Block form
+  const [newBlock, setNewBlock] = useState({
+    barberId: "",
+    date: getTodayStr(),
+    startTime: "14:00",
+    endTime: "16:00",
+    reason: "",
+  });
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  async function uploadImageFile(file: File): Promise<string | null> {
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Erro ao enviar imagem.");
+        return null;
+      }
+      showToast("Imagem enviada!");
+      return data.url as string;
+    } catch {
+      showToast("Falha ao enviar imagem.");
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function checkAuth() {
+    try {
+      const res = await fetch("/api/admin/me");
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+      } else {
+        setUser(null);
+      }
+    } finally {
+      setAuthChecked(true);
+    }
+  }
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  async function loadAllData() {
+    const subRes = await fetch("/api/admin/subscription");
+    let isBlockedNow = false;
+    if (subRes.ok) {
+      const subData = await subRes.json();
+      setSubscription(subData.subscription);
+      isBlockedNow = Boolean(subData.subscription?.isBlocked);
+      if (isBlockedNow && tab !== "subscription" && tab !== "support") {
+        setTab("subscription");
+      }
+    }
+
+    if (isBlockedNow) return;
+
+    const params = new URLSearchParams();
+    if (filterDate) params.set("date", filterDate);
+    if (filterBarberId !== "all") params.set("barberId", filterBarberId);
+    if (filterStatus !== "all") params.set("status", filterStatus);
+
+    const [apptRes, svcRes, barbRes, blkRes, cfgRes, logRes] = await Promise.all([
+      fetch(`/api/admin/appointments?${params.toString()}`),
+      fetch("/api/admin/services"),
+      fetch("/api/admin/barbers"),
+      fetch("/api/admin/blocks"),
+      fetch("/api/admin/config"),
+      fetch("/api/admin/whatsapp-logs"),
+    ]);
+
+    if (apptRes.ok) setAppointments((await apptRes.json()).appointments || []);
+    if (svcRes.ok) setServices((await svcRes.json()).services || []);
+    if (barbRes.ok) {
+      const bList = (await barbRes.json()).barbers || [];
+      setBarbers(bList);
+      if (!newBlock.barberId && bList.length > 0) {
+        setNewBlock((prev) => ({ ...prev, barberId: bList[0].id }));
+      }
+    }
+    if (blkRes.ok) setBlocks((await blkRes.json()).blocks || []);
+    if (cfgRes.ok) setConfig((await cfgRes.json()).config || null);
+    if (logRes.ok) setLogs((await logRes.json()).messages || []);
+  }
+
+  useEffect(() => {
+    if (user) {
+      loadAllData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, filterDate, filterBarberId, filterStatus]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Falha ao entrar.");
+        return;
+      }
+      setUser(data.user);
+      setPassword("");
+    } catch {
+      setLoginError("Erro de conexão.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    setUser(null);
+  }
+
+  async function updateAppointmentStatus(
+    id: string,
+    status: "CONFIRMED" | "COMPLETED" | "CANCELED"
+  ) {
+    const res = await fetch(`/api/admin/appointments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      showToast("Status do agendamento atualizado!");
+      loadAllData();
+    }
+  }
+
+  // Services CRUD
+  function startEditService(svc: Service) {
+    setEditingSvcId(svc.id);
+    setEditSvcForm({
+      name: svc.name,
+      description: svc.description,
+      priceReais: (svc.priceCents / 100).toFixed(2).replace(".", ","),
+      costReais: ((svc.costCents || 0) / 100).toFixed(2).replace(".", ","),
+      durationMin: String(svc.durationMin),
+    });
+  }
+
+  async function handleSaveServiceEdit(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    const priceCents = Math.round(
+      parseFloat(editSvcForm.priceReais.replace(",", ".")) * 100
+    );
+    const costCents = Math.round(
+      (parseFloat(editSvcForm.costReais.replace(",", ".")) || 0) * 100
+    );
+    const res = await fetch(`/api/admin/services/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: editSvcForm.name,
+        description: editSvcForm.description,
+        priceCents,
+        costCents,
+        durationMin: Number(editSvcForm.durationMin) || 30,
+      }),
+    });
+    if (res.ok) {
+      setEditingSvcId(null);
+      showToast("Serviço atualizado com sucesso!");
+      loadAllData();
+    }
+  }
+
+  async function handleAddService(e: React.FormEvent) {
+    e.preventDefault();
+    const priceCents = Math.round(
+      parseFloat(newSvc.priceReais.replace(",", ".")) * 100
+    );
+    const costCents = Math.round(
+      (parseFloat(newSvc.costReais.replace(",", ".")) || 0) * 100
+    );
+    const res = await fetch("/api/admin/services", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newSvc.name,
+        description: newSvc.description,
+        priceCents,
+        costCents,
+        durationMin: Number(newSvc.durationMin) || 30,
+      }),
+    });
+    if (res.ok) {
+      setNewSvc({
+        name: "",
+        description: "",
+        priceReais: "45",
+        costReais: "0",
+        durationMin: "30",
+      });
+      showToast("Serviço adicionado!");
+      loadAllData();
+    }
+  }
+
+  async function toggleServiceActive(svc: Service) {
+    const res = await fetch(`/api/admin/services/${svc.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active: !svc.active }),
+    });
+    if (res.ok) {
+      showToast(svc.active ? "Serviço desativado." : "Serviço ativado.");
+      loadAllData();
+    }
+  }
+
+  // Barbers CRUD
+  function startEditBarber(b: Barber) {
+    setEditingBarberId(b.id);
+    setEditBarberForm({
+      name: b.name,
+      specialty: b.specialty,
+      bio: b.bio,
+      photoUrl: b.photoUrl || "",
+      commissionPct: String(b.commissionPct || 0),
+      workStart: b.workStart,
+      workEnd: b.workEnd,
+      breakStart: b.breakStart || "",
+      breakEnd: b.breakEnd || "",
+    });
+  }
+
+  async function handleSaveBarberEdit(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/barbers/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: editBarberForm.name,
+        specialty: editBarberForm.specialty,
+        bio: editBarberForm.bio,
+        photoUrl: editBarberForm.photoUrl || null,
+        commissionPct: Number(editBarberForm.commissionPct) || 0,
+        workStart: editBarberForm.workStart,
+        workEnd: editBarberForm.workEnd,
+        breakStart: editBarberForm.breakStart || null,
+        breakEnd: editBarberForm.breakEnd || null,
+      }),
+    });
+    if (res.ok) {
+      setEditingBarberId(null);
+      showToast("Dados do profissional atualizados!");
+      loadAllData();
+    }
+  }
+
+  async function handleAddBarber(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/barbers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...newBarber,
+        photoUrl: newBarber.photoUrl || null,
+        commissionPct: Number(newBarber.commissionPct) || 0,
+      }),
+    });
+    if (res.ok) {
+      setNewBarber({
+        name: "",
+        specialty: "",
+        bio: "",
+        photoUrl: "",
+        commissionPct: "0",
+        workStart: "09:00",
+        workEnd: "19:00",
+        breakStart: "12:00",
+        breakEnd: "13:00",
+      });
+      showToast("Barbeiro cadastrado!");
+      loadAllData();
+    }
+  }
+
+  async function toggleBarberActive(barber: Barber) {
+    const res = await fetch(`/api/admin/barbers/${barber.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active: !barber.active }),
+    });
+    if (res.ok) {
+      showToast(barber.active ? "Barbeiro desativado." : "Barbeiro ativado.");
+      loadAllData();
+    }
+  }
+
+  async function handleAddBlock(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/blocks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newBlock),
+    });
+    if (res.ok) {
+      setNewBlock((prev) => ({ ...prev, reason: "" }));
+      showToast("Bloqueio de agenda criado!");
+      loadAllData();
+    }
+  }
+
+  async function handleDeleteBlock(id: string) {
+    const res = await fetch(`/api/admin/blocks/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("Bloqueio removido.");
+      loadAllData();
+    }
+  }
+
+  async function handleSaveConfig(e: React.FormEvent) {
+    e.preventDefault();
+    if (!config) return;
+    const res = await fetch("/api/admin/config", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
+    if (res.ok) {
+      showToast("Configurações salvas com sucesso!");
+      loadAllData();
+    }
+  }
+
+  const stats = useMemo(() => {
+    const confirmed = appointments.filter((a) => a.status === "CONFIRMED").length;
+    const completed = appointments.filter((a) => a.status === "COMPLETED").length;
+    const canceled = appointments.filter((a) => a.status === "CANCELED").length;
+    const revenueCents = appointments
+      .filter((a) => a.status === "COMPLETED")
+      .reduce((acc, a) => acc + a.totalPriceCents, 0);
+    return { confirmed, completed, canceled, revenueCents };
+  }, [appointments]);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-[#121212] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-[#D97706] border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#121212] text-[#F4F4F5] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-[#27272A] border border-zinc-800 rounded-2xl p-7 shadow-2xl">
+          <div className="flex flex-col items-center text-center mb-6">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center mb-3 shadow-lg shadow-[#D97706]/25">
+              <Flame className="w-7 h-7 text-white" />
+            </div>
+            <h1 className="font-serif text-2xl font-bold">Painel Administrativo</h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              Barbearia Navalha &amp; Brasa
+            </p>
+          </div>
+
+          {loginError && (
+            <div className="mb-4 p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs text-zinc-300 font-medium mb-1">
+                E-mail
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-300 font-medium mb-1">
+                Senha
+              </label>
+              <input
+                type="password"
+                required
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+            >
+              <Lock className="w-4 h-4" />
+              {loginLoading ? "Entrando..." : "Entrar no Painel"}
+            </button>
+          </form>
+
+          <div className="mt-5 p-3 rounded-xl bg-[#18181B] border border-zinc-800 text-[11px] text-zinc-400 text-center">
+            Acesso padrão inicial:{" "}
+            <strong className="text-zinc-200">admin@navalhaebrasa.com.br</strong> /{" "}
+            <strong className="text-zinc-200">admin123</strong>
+          </div>
+
+          <div className="mt-4 text-center">
+            <Link
+              href="/"
+              className="text-xs text-zinc-400 hover:text-[#D97706] inline-flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Voltar à página de agendamento
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#121212] text-[#F4F4F5]">
+      {/* Header */}
+      <header className="border-b border-zinc-800 bg-[#18181B] sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {config?.logoUrl ? (
+              <img
+                src={config.logoUrl}
+                alt={config.name}
+                className="w-9 h-9 rounded-xl object-cover border border-zinc-700"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center">
+                <Flame className="w-5 h-5 text-white" />
+              </div>
+            )}
+            <div>
+              <h1 className="font-serif font-bold text-base sm:text-lg leading-tight">
+                {config?.name || "Navalha & Brasa"} • Admin
+              </h1>
+              <p className="text-[11px] text-zinc-400">{user.email}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition"
+            >
+              Ver Site
+            </Link>
+            <Link
+              href="/simulador"
+              className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-xs text-emerald-300 border border-emerald-500/30 transition"
+            >
+              Simulador WA
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="p-2 rounded-lg bg-[#27272A] hover:bg-red-950/60 text-zinc-300 hover:text-red-300 border border-zinc-700 transition"
+              title="Sair"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Nav tabs */}
+        <div className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
+          {[
+            { id: "dashboard", label: "Dashboard", icon: BarChart3, alwaysAllowed: false },
+            { id: "agenda", label: "Agenda", icon: Calendar, alwaysAllowed: false },
+            { id: "services", label: "Serviços", icon: Scissors, alwaysAllowed: false },
+            { id: "barbers", label: "Barbeiros & Bloqueios", icon: Users, alwaysAllowed: false },
+            { id: "config", label: "Configurações", icon: Settings, alwaysAllowed: false },
+            { id: "whatsapp", label: "WhatsApp Logs", icon: MessageCircle, alwaysAllowed: false },
+            { id: "subscription", label: "Assinatura", icon: CreditCard, alwaysAllowed: true },
+            { id: "support", label: "Suporte", icon: Headphones, alwaysAllowed: true },
+          ].map((item) => {
+            const Icon = item.icon;
+            const isLocked = Boolean(subscription?.isBlocked) && !item.alwaysAllowed;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={isLocked}
+                onClick={() => !isLocked && setTab(item.id as typeof tab)}
+                title={
+                  isLocked
+                    ? "Bloqueado por pendência na assinatura — regularize na aba Assinatura"
+                    : undefined
+                }
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 shrink-0 transition ${
+                  isLocked
+                    ? "text-zinc-600 cursor-not-allowed opacity-50"
+                    : active
+                    ? "bg-[#D97706] text-white"
+                    : "text-zinc-400 hover:text-zinc-100 hover:bg-[#27272A]"
+                }`}
+              >
+                {isLocked ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Icon className="w-4 h-4" />
+                )}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* Subscription Grace Period / Blocked Banner */}
+      {subscription && subscription.status === "GRACE_PERIOD" && (
+        <div className="bg-amber-950/60 border-b border-[#D97706]/50 px-4 py-3">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-amber-100">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+              <span>
+                <strong>Assinatura vencida:</strong> restam{" "}
+                <strong>{subscription.graceDaysRemaining} dia(s)</strong> do prazo de 5
+                dias de tolerância antes do bloqueio do painel.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("subscription")}
+              className="self-start sm:self-center px-3.5 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold shrink-0 transition"
+            >
+              Regularizar Agora (R$ 49,99)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {subscription && subscription.status === "BLOCKED" && (
+        <div className="bg-red-950/70 border-b border-red-500/50 px-4 py-3">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-red-100">
+            <div className="flex items-center gap-2.5">
+              <Lock className="w-4 h-4 text-red-400 shrink-0" />
+              <span>
+                <strong>Painel administrativo bloqueado:</strong> assinatura vencida há{" "}
+                {subscription.daysOverdue} dias (prazo de 5 dias encerrado). Apenas{" "}
+                <strong>Assinatura</strong> e <strong>Suporte</strong> estão liberados.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("subscription")}
+              className="self-start sm:self-center px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shrink-0 transition"
+            >
+              Pagar e Desbloquear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#D97706] text-white text-sm font-medium shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      <main className="max-w-6xl mx-auto px-4 py-6">
+        {/* SUBSCRIPTION TAB */}
+        {tab === "subscription" && (
+          <SubscriptionTab
+            onStatusChange={(updatedSub) => {
+              const wasBlocked = subscription?.isBlocked;
+              setSubscription(updatedSub);
+              if (wasBlocked && !updatedSub.isBlocked) {
+                loadAllData();
+              }
+            }}
+          />
+        )}
+
+        {/* SUPPORT TAB */}
+        {tab === "support" && <SupportTab />}
+
+        {/* DASHBOARD TAB */}
+        {!subscription?.isBlocked && tab === "dashboard" && <BusinessDashboard />}
+
+        {/* AGENDA TAB */}
+        {tab === "agenda" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4">
+                <p className="text-xs text-zinc-400">Confirmados</p>
+                <p className="text-2xl font-bold text-[#D97706] mt-1">{stats.confirmed}</p>
+              </div>
+              <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4">
+                <p className="text-xs text-zinc-400">Concluídos</p>
+                <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.completed}</p>
+              </div>
+              <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4">
+                <p className="text-xs text-zinc-400">Cancelados</p>
+                <p className="text-2xl font-bold text-red-400 mt-1">{stats.canceled}</p>
+              </div>
+              <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4">
+                <p className="text-xs text-zinc-400">Receita Concluída</p>
+                <p className="text-2xl font-bold text-[#F4F4F5] mt-1">
+                  {formatPrice(stats.revenueCents)}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-[11px] text-zinc-400 mb-1">Data</label>
+                <input
+                  type="date"
+                  value={filterDate}
+                  onChange={(e) => setFilterDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs text-[#F4F4F5]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-zinc-400 mb-1">Profissional</label>
+                <select
+                  value={filterBarberId}
+                  onChange={(e) => setFilterBarberId(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs text-[#F4F4F5]"
+                >
+                  <option value="all">Todos</option>
+                  {barbers.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-zinc-400 mb-1">Status</label>
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs text-[#F4F4F5]"
+                >
+                  <option value="all">Todos</option>
+                  <option value="CONFIRMED">Confirmados</option>
+                  <option value="COMPLETED">Concluídos</option>
+                  <option value="CANCELED">Cancelados</option>
+                </select>
+              </div>
+              {filterDate && (
+                <button
+                  type="button"
+                  onClick={() => setFilterDate("")}
+                  className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300"
+                >
+                  Ver todas as datas
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={loadAllData}
+                className="ml-auto px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Atualizar
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {appointments.length === 0 ? (
+                <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
+                  Nenhum agendamento encontrado para os filtros selecionados.
+                </div>
+              ) : (
+                appointments.map((appt) => (
+                  <div
+                    key={appt.id}
+                    className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-[#D97706]">
+                          {formatDateBR(appt.date)} • {appt.startTime}–{appt.endTime}
+                        </span>
+                        <span
+                          className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                            appt.status === "CONFIRMED"
+                              ? "bg-amber-500/15 text-amber-300"
+                              : appt.status === "COMPLETED"
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-red-500/15 text-red-300"
+                          }`}
+                        >
+                          {appt.status === "CONFIRMED"
+                            ? "Confirmado"
+                            : appt.status === "COMPLETED"
+                            ? "Concluído"
+                            : "Cancelado"}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-base">
+                        {appt.customerName}{" "}
+                        <span className="text-xs font-normal text-zinc-400">
+                          ({appt.customerPhone})
+                        </span>
+                      </p>
+                      <p className="text-xs text-zinc-300">
+                        Barbeiro: <strong>{appt.barber.name}</strong> •{" "}
+                        {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
+                        <strong className="text-[#D97706]">
+                          {formatPrice(appt.totalPriceCents)}
+                        </strong>
+                      </p>
+                    </div>
+
+                    {appt.status === "CONFIRMED" && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => updateAppointmentStatus(appt.id, "COMPLETED")}
+                          className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Concluir
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateAppointmentStatus(appt.id, "CANCELED")}
+                          className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* SERVICES TAB */}
+        {tab === "services" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-3">
+              <h2 className="font-serif text-xl font-bold">Catálogo de Serviços</h2>
+              {services.map((svc) => {
+                const isEditing = editingSvcId === svc.id;
+                if (isEditing) {
+                  return (
+                    <form
+                      key={svc.id}
+                      onSubmit={(e) => handleSaveServiceEdit(e, svc.id)}
+                      className="bg-[#27272A] border border-[#D97706] rounded-2xl p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-[#D97706]">
+                          Editando Serviço
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSvcId(null)}
+                          className="text-zinc-400 hover:text-zinc-200"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        value={editSvcForm.name}
+                        onChange={(e) =>
+                          setEditSvcForm({ ...editSvcForm, name: e.target.value })
+                        }
+                        placeholder="Nome do serviço"
+                        className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                      />
+                      <textarea
+                        rows={2}
+                        value={editSvcForm.description}
+                        onChange={(e) =>
+                          setEditSvcForm({ ...editSvcForm, description: e.target.value })
+                        }
+                        placeholder="Descrição"
+                        className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                      />
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <label className="text-[11px] text-zinc-400">Preço (R$)</label>
+                          <input
+                            type="text"
+                            required
+                            value={editSvcForm.priceReais}
+                            onChange={(e) =>
+                              setEditSvcForm({
+                                ...editSvcForm,
+                                priceReais: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-zinc-400">Custo Insumos (R$)</label>
+                          <input
+                            type="text"
+                            value={editSvcForm.costReais}
+                            onChange={(e) =>
+                              setEditSvcForm({
+                                ...editSvcForm,
+                                costReais: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-zinc-400">Duração (min)</label>
+                          <input
+                            type="number"
+                            min={30}
+                            step={30}
+                            value={editSvcForm.durationMin}
+                            onChange={(e) =>
+                              setEditSvcForm({
+                                ...editSvcForm,
+                                durationMin: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          Salvar Alterações
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSvcId(null)}
+                          className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  );
+                }
+
+                return (
+                  <div
+                    key={svc.id}
+                    className={`bg-[#27272A] border rounded-2xl p-4 flex items-center justify-between gap-4 ${
+                      svc.active ? "border-zinc-800" : "border-zinc-800/50 opacity-60"
+                    }`}
+                  >
+                    <div>
+                      <h3 className="font-semibold text-sm sm:text-base">{svc.name}</h3>
+                      <p className="text-xs text-zinc-400 mt-0.5">{svc.description}</p>
+                      <p className="text-xs mt-2">
+                        <span className="font-bold text-[#D97706]">
+                          {formatPrice(svc.priceCents)}
+                        </span>{" "}
+                        • {svc.durationMin} min
+                        {svc.costCents > 0 && (
+                          <span className="text-zinc-400">
+                            {" "}
+                            • Custo: {formatPrice(svc.costCents)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditService(svc)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1 transition"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleServiceActive(svc)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                          svc.active
+                            ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-red-500/15 hover:border-red-500/40 hover:text-red-300"
+                            : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-emerald-300"
+                        }`}
+                      >
+                        {svc.active ? "Ativo" : "Inativo"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={handleAddService}
+              className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 h-fit"
+            >
+              <h3 className="font-serif text-lg font-bold flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#D97706]" />
+                Novo Serviço
+              </h3>
+              <input
+                type="text"
+                required
+                placeholder="Nome do serviço"
+                value={newSvc.name}
+                onChange={(e) => setNewSvc({ ...newSvc, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+              />
+              <textarea
+                rows={2}
+                placeholder="Descrição curta"
+                value={newSvc.description}
+                onChange={(e) =>
+                  setNewSvc({ ...newSvc, description: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="text-[11px] text-zinc-400">Preço (R$)</label>
+                  <input
+                    type="text"
+                    required
+                    value={newSvc.priceReais}
+                    onChange={(e) =>
+                      setNewSvc({ ...newSvc, priceReais: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-zinc-400">Custo (R$)</label>
+                  <input
+                    type="text"
+                    value={newSvc.costReais}
+                    onChange={(e) =>
+                      setNewSvc({ ...newSvc, costReais: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-zinc-400">Duração</label>
+                  <input
+                    type="number"
+                    min={30}
+                    step={30}
+                    value={newSvc.durationMin}
+                    onChange={(e) =>
+                      setNewSvc({ ...newSvc, durationMin: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold transition"
+              >
+                Adicionar Serviço
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* BARBERS & BLOCKS TAB */}
+        {tab === "barbers" && (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-3">
+                <h2 className="font-serif text-xl font-bold">Equipe de Barbeiros</h2>
+                {barbers.map((b) => {
+                  const isEditing = editingBarberId === b.id;
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={b.id}
+                        onSubmit={(e) => handleSaveBarberEdit(e, b.id)}
+                        className="bg-[#27272A] border border-[#D97706] rounded-2xl p-5 space-y-3.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-[#D97706]">
+                            Editando Profissional
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingBarberId(null)}
+                            className="text-zinc-400 hover:text-zinc-200"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Photo preview + upload */}
+                        <div className="flex items-center gap-4 p-3 rounded-xl bg-[#121212] border border-zinc-800">
+                          {editBarberForm.photoUrl ? (
+                            <img
+                              src={editBarberForm.photoUrl}
+                              alt={editBarberForm.name}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-[#D97706]"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-full bg-[#27272A] border border-zinc-700 flex items-center justify-center font-serif font-bold text-lg text-[#D97706]">
+                              {getInitials(editBarberForm.name || "B")}
+                            </div>
+                          )}
+                          <div className="flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                                <Upload className="w-3.5 h-3.5" />
+                                {uploading ? "Enviando..." : "Enviar Foto"}
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const url = await uploadImageFile(file);
+                                    if (url) {
+                                      setEditBarberForm((prev) => ({
+                                        ...prev,
+                                        photoUrl: url,
+                                      }));
+                                    }
+                                  }}
+                                />
+                              </label>
+                              {editBarberForm.photoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditBarberForm((prev) => ({
+                                      ...prev,
+                                      photoUrl: "",
+                                    }))
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-950/60 text-xs text-zinc-300 hover:text-red-300"
+                                >
+                                  Remover Foto
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="Ou cole a URL da foto (opcional)"
+                              value={editBarberForm.photoUrl}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  photoUrl: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#18181B] border border-zinc-700 text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Nome</label>
+                            <input
+                              type="text"
+                              required
+                              value={editBarberForm.name}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  name: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Especialidade</label>
+                            <input
+                              type="text"
+                              value={editBarberForm.specialty}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  specialty: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Comissão (%)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={editBarberForm.commissionPct}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  commissionPct: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] text-zinc-400">Descrição / Bio</label>
+                          <textarea
+                            rows={2}
+                            value={editBarberForm.bio}
+                            onChange={(e) =>
+                              setEditBarberForm({
+                                ...editBarberForm,
+                                bio: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Início Turno</label>
+                            <input
+                              type="time"
+                              required
+                              value={editBarberForm.workStart}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  workStart: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Fim Turno</label>
+                            <input
+                              type="time"
+                              required
+                              value={editBarberForm.workEnd}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  workEnd: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Início Pausa</label>
+                            <input
+                              type="time"
+                              value={editBarberForm.breakStart}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  breakStart: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-zinc-400">Fim Pausa</label>
+                            <input
+                              type="time"
+                              value={editBarberForm.breakEnd}
+                              onChange={(e) =>
+                                setEditBarberForm({
+                                  ...editBarberForm,
+                                  breakEnd: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold flex items-center gap-1.5"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            Salvar Profissional
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingBarberId(null)}
+                            className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={b.id}
+                      className={`bg-[#27272A] border rounded-2xl p-4 flex items-start justify-between gap-4 ${
+                        b.active ? "border-zinc-800" : "border-zinc-800/50 opacity-60"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        {b.photoUrl ? (
+                          <img
+                            src={b.photoUrl}
+                            alt={b.name}
+                            className="w-14 h-14 rounded-full object-cover border-2 border-[#D97706]/70 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#D97706]/30 to-[#121212] border border-[#D97706]/60 flex items-center justify-center font-serif font-bold text-base text-[#D97706] shrink-0">
+                            {getInitials(b.name)}
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-semibold text-base">{b.name}</h3>
+                          <p className="text-xs text-[#D97706]">{b.specialty}</p>
+                          <p className="text-xs text-zinc-400 mt-1">{b.bio}</p>
+                          <p className="text-xs text-zinc-300 mt-2 flex items-center gap-1.5 flex-wrap">
+                            <Clock className="w-3.5 h-3.5 text-[#D97706]" />
+                            Turno {b.workStart}–{b.workEnd}
+                            {b.breakStart && b.breakEnd
+                              ? ` • Pausa ${b.breakStart}–${b.breakEnd}`
+                              : ""}
+                            <span className="text-emerald-400 font-medium">
+                              • Comissão {b.commissionPct || 0}%
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditBarber(b)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleBarberActive(b)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                            b.active
+                              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                              : "bg-zinc-800 border-zinc-700 text-zinc-400"
+                          }`}
+                        >
+                          {b.active ? "Ativo" : "Inativo"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <form
+                onSubmit={handleAddBarber}
+                className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 h-fit"
+              >
+                <h3 className="font-serif text-lg font-bold flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-[#D97706]" />
+                  Novo Profissional
+                </h3>
+
+                <div className="flex items-center gap-3">
+                  {newBarber.photoUrl ? (
+                    <img
+                      src={newBarber.photoUrl}
+                      alt="Prévia"
+                      className="w-12 h-12 rounded-full object-cover border border-[#D97706]"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-[#121212] border border-zinc-700 flex items-center justify-center text-zinc-500">
+                      <ImageIcon className="w-5 h-5" />
+                    </div>
+                  )}
+                  <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 inline-flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-[#D97706]" />
+                    {uploading ? "Enviando..." : "Foto do Barbeiro"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const url = await uploadImageFile(file);
+                        if (url) setNewBarber((prev) => ({ ...prev, photoUrl: url }));
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  placeholder="Nome completo"
+                  value={newBarber.name}
+                  onChange={(e) =>
+                    setNewBarber({ ...newBarber, name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Especialidade"
+                  value={newBarber.specialty}
+                  onChange={(e) =>
+                    setNewBarber({ ...newBarber, specialty: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <div>
+                  <label className="text-[11px] text-zinc-400">Comissão (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={newBarber.commissionPct}
+                    onChange={(e) =>
+                      setNewBarber({ ...newBarber, commissionPct: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Descrição / Bio"
+                  value={newBarber.bio}
+                  onChange={(e) =>
+                    setNewBarber({ ...newBarber, bio: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] text-zinc-400">Início Turno</label>
+                    <input
+                      type="time"
+                      value={newBarber.workStart}
+                      onChange={(e) =>
+                        setNewBarber({ ...newBarber, workStart: e.target.value })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-zinc-400">Fim Turno</label>
+                    <input
+                      type="time"
+                      value={newBarber.workEnd}
+                      onChange={(e) =>
+                        setNewBarber({ ...newBarber, workEnd: e.target.value })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-zinc-400">Início Pausa</label>
+                    <input
+                      type="time"
+                      value={newBarber.breakStart}
+                      onChange={(e) =>
+                        setNewBarber({ ...newBarber, breakStart: e.target.value })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-zinc-400">Fim Pausa</label>
+                    <input
+                      type="time"
+                      value={newBarber.breakEnd}
+                      onChange={(e) =>
+                        setNewBarber({ ...newBarber, breakEnd: e.target.value })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold transition"
+                >
+                  Cadastrar Barbeiro
+                </button>
+              </form>
+            </div>
+
+            {/* Blocks section */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-zinc-800">
+              <div className="lg:col-span-2 space-y-3">
+                <h2 className="font-serif text-xl font-bold">
+                  Bloqueios Pontuais / Folgas
+                </h2>
+                {blocks.length === 0 ? (
+                  <p className="text-sm text-zinc-400 bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-6">
+                    Nenhum bloqueio cadastrado.
+                  </p>
+                ) : (
+                  blocks.map((blk) => (
+                    <div
+                      key={blk.id}
+                      className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="text-sm">
+                        <p className="font-semibold">{blk.barber.name}</p>
+                        <p className="text-xs text-[#D97706]">
+                          {formatDateBR(blk.date)} • {blk.startTime} às {blk.endTime}
+                        </p>
+                        {blk.reason && (
+                          <p className="text-xs text-zinc-400 mt-0.5">{blk.reason}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBlock(blk.id)}
+                        className="p-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form
+                onSubmit={handleAddBlock}
+                className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 h-fit"
+              >
+                <h3 className="font-serif text-lg font-bold">Bloquear Horário</h3>
+                <select
+                  required
+                  value={newBlock.barberId}
+                  onChange={(e) =>
+                    setNewBlock({ ...newBlock, barberId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                >
+                  {barbers.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  required
+                  value={newBlock.date}
+                  onChange={(e) =>
+                    setNewBlock({ ...newBlock, date: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="time"
+                    required
+                    value={newBlock.startTime}
+                    onChange={(e) =>
+                      setNewBlock({ ...newBlock, startTime: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                  />
+                  <input
+                    type="time"
+                    required
+                    value={newBlock.endTime}
+                    onChange={(e) =>
+                      setNewBlock({ ...newBlock, endTime: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Motivo (ex: Consulta médica, Folga)"
+                  value={newBlock.reason}
+                  onChange={(e) =>
+                    setNewBlock({ ...newBlock, reason: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold"
+                >
+                  Criar Bloqueio
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* CONFIG TAB */}
+        {tab === "config" && config && (
+          <form
+            onSubmit={handleSaveConfig}
+            className="max-w-3xl bg-[#27272A] border border-zinc-800 rounded-2xl p-6 space-y-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold">
+                Configurações da Barbearia
+              </h2>
+              <span className="text-xs px-2.5 py-1 rounded-full bg-[#121212] border border-zinc-700 text-emerald-400">
+                WhatsApp: {config.whatsappProvider}
+              </span>
+            </div>
+
+            {/* Logo Upload Section */}
+            <div className="p-4 rounded-xl bg-[#121212] border border-zinc-800 space-y-3">
+              <label className="block text-xs uppercase tracking-wider text-zinc-300 font-semibold">
+                Logo do Estabelecimento
+              </label>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                {config.logoUrl ? (
+                  <img
+                    src={config.logoUrl}
+                    alt="Logo da barbearia"
+                    className="w-20 h-20 rounded-2xl object-cover border-2 border-[#D97706] bg-[#18181B]"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center shadow-lg">
+                    <Flame className="w-9 h-9 text-white" />
+                  </div>
+                )}
+                <div className="flex-1 space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploading ? "Enviando..." : "Alterar Logo (Upload)"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await uploadImageFile(file);
+                          if (url) {
+                            setConfig({ ...config, logoUrl: url });
+                          }
+                        }}
+                      />
+                    </label>
+                    {config.logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setConfig({ ...config, logoUrl: null })}
+                        className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-red-950/60 text-xs text-zinc-300 hover:text-red-300 transition"
+                      >
+                        Remover Logo
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Ou cole a URL da logo (ex: https://...)"
+                    value={config.logoUrl || ""}
+                    onChange={(e) =>
+                      setConfig({ ...config, logoUrl: e.target.value || null })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#18181B] border border-zinc-700 text-xs"
+                  />
+                  <p className="text-[11px] text-zinc-400">
+                    Clique em &quot;Salvar Configurações&quot; abaixo após alterar a logo.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Nome</label>
+                <input
+                  type="text"
+                  value={config.name}
+                  onChange={(e) => setConfig({ ...config, name: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Slogan</label>
+                <input
+                  type="text"
+                  value={config.slogan}
+                  onChange={(e) => setConfig({ ...config, slogan: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">
+                Endereço Completo (enviado no WhatsApp)
+              </label>
+              <input
+                type="text"
+                value={config.address}
+                onChange={(e) => setConfig({ ...config, address: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  WhatsApp da Barbearia (com DDI 55)
+                </label>
+                <input
+                  type="text"
+                  value={config.whatsappNumber}
+                  onChange={(e) =>
+                    setConfig({ ...config, whatsappNumber: e.target.value })
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Antecedência mínima para cancelamento (horas)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={config.cancelNoticeHours}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      cancelNoticeHours: Number(e.target.value) || 0,
+                    })
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">
+                Mensagem de Saudação Automática (use{" "}
+                <code className="text-[#D97706]">{"{{LINK}}"}</code> para o link de
+                agendamento)
+              </label>
+              <textarea
+                rows={5}
+                value={config.welcomeMessage}
+                onChange={(e) =>
+                  setConfig({ ...config, welcomeMessage: e.target.value })
+                }
+                className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="px-6 py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white font-semibold text-sm flex items-center gap-2 transition"
+            >
+              <Save className="w-4 h-4" />
+              Salvar Configurações
+            </button>
+          </form>
+        )}
+
+        {/* WHATSAPP LOGS TAB */}
+        {tab === "whatsapp" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold">
+                Histórico de Mensagens WhatsApp
+              </h2>
+              <Link
+                href="/simulador"
+                className="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold"
+              >
+                Abrir Simulador WhatsApp
+              </Link>
+            </div>
+
+            {logs.length === 0 ? (
+              <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
+                Nenhuma mensagem registrada ainda. Use o Simulador WhatsApp para testar!
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {logs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-semibold ${
+                            log.direction === "INBOUND"
+                              ? "bg-sky-500/15 text-sky-300"
+                              : "bg-emerald-500/15 text-emerald-300"
+                          }`}
+                        >
+                          {log.direction === "INBOUND" ? "Recebida" : "Enviada"}
+                        </span>
+                        <span className="font-medium text-zinc-200">{log.phone}</span>
+                        <span className="text-zinc-500">via {log.provider}</span>
+                      </div>
+                      <span className="text-zinc-400">
+                        {new Date(log.createdAt).toLocaleString("pt-BR")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-300 whitespace-pre-wrap bg-[#121212] p-3 rounded-xl border border-zinc-800">
+                      {log.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

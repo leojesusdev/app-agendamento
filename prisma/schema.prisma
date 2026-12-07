@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model BarbershopConfig {
+  id                String   @id @default("default")
+  name              String
+  slogan            String
+  address           String
+  logoUrl           String?
+  whatsappNumber    String
+  welcomeMessage    String
+  slotDurationMin   Int      @default(30)
+  cancelNoticeHours Int      @default(2)
+  openingHoursJson  String
+  updatedAt         DateTime @updatedAt
+}
+
+model Barber {
+  id            String        @id @default(cuid())
+  name          String
+  specialty     String
+  bio           String
+  photoUrl      String?
+  commissionPct Int           @default(0)
+  workStart     String
+  workEnd       String
+  breakStart    String?
+  breakEnd      String?
+  active        Boolean       @default(true)
+  sortOrder     Int           @default(0)
+  appointments  Appointment[]
+  blocks        BarberBlock[]
+  createdAt     DateTime      @default(now())
+}
+
+model BarberBlock {
+  id        String   @id @default(cuid())
+  barberId  String
+  barber    Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  date      String
+  startTime String
+  endTime   String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([barberId, date])
+}
+
+model Service {
+  id                  String               @id @default(cuid())
+  name                String
+  description         String
+  priceCents          Int
+  costCents           Int                  @default(0)
+  durationMin         Int                  @default(30)
+  active              Boolean              @default(true)
+  sortOrder           Int                  @default(0)
+  appointmentServices AppointmentService[]
+  createdAt           DateTime             @default(now())
+}
+
+model Appointment {
+  id               String               @id @default(cuid())
+  manageToken      String               @unique
+  customerName     String
+  customerPhone    String
+  barberId         String
+  barber           Barber               @relation(fields: [barberId], references: [id])
+  date             String
+  startTime        String
+  endTime          String
+  totalPriceCents  Int
+  totalCostCents   Int                  @default(0)
+  commissionPct    Int                  @default(0)
+  commissionCents  Int                  @default(0)
+  netProfitCents   Int                  @default(0)
+  totalDurationMin Int
+  status           String               @default("CONFIRMED")
+  notes            String?
+  services         AppointmentService[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([barberId, date, status])
+  @@index([date, status])
+}
+
+model AppointmentService {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId     String
+  service       Service     @relation(fields: [serviceId], references: [id])
+  serviceName   String
+  priceCents    Int
+  costCents     Int         @default(0)
+  durationMin   Int
+}
+
+model WhatsAppMessage {
+  id        String   @id @default(cuid())
+  phone     String
+  direction String
+  body      String
+  provider  String
+  status    String   @default("SENT")
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Subscription {
+  id           String                @id @default("default")
+  planName     String                @default("Plano Mensal Navalha & Brasa")
+  amountCents  Int                   @default(4999)
+  graceDays    Int                   @default(5)
+  nextDueDate  String
+  lastPaidAt   DateTime?
+  payments     SubscriptionPayment[]
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+}
+
+model SubscriptionPayment {
+  id             String       @id @default(cuid())
+  subscriptionId String       @default("default")
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  amountCents    Int
+  method         String       // "PIX" | "CREDIT_CARD" | "DEBIT_CARD"
+  status         String       @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  provider       String       @default("simulator") // "simulator" | "mercadopago"
+  externalId     String?      @unique
+  pixQrCode      String?
+  pixQrBase64    String?
+  cardLastFour   String?
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([subscriptionId, createdAt])
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  subject   String
+  message   String
+  status    String   @default("OPEN") // "OPEN" | "RESOLVED"
+  createdAt DateTime @default(now())
+}

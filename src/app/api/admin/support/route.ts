@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/tokens";
+import { getSupportInfo } from "@/lib/subscription";
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  const tickets = await prisma.supportTicket.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+
+  return NextResponse.json({
+    support: getSupportInfo(),
+    tickets,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const subject = String(body.subject || "").trim();
+  const message = String(body.message || "").trim();
+
+  if (!subject || !message) {
+    return NextResponse.json(
+      { error: "Informe o assunto e a mensagem do chamado." },
+      { status: 400 }
+    );
+  }
+
+  const ticket = await prisma.supportTicket.create({
+    data: {
+      subject,
+      message,
+      status: "OPEN",
+    },
+  });
+
+  return NextResponse.json({ ticket }, { status: 201 });
+}

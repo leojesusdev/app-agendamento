@@ -1,0 +1,194 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import {
+  getAvailableSlots,
+  minutesToTime,
+  normalizePhone,
+  parseOpeningHours,
+  timeToMinutes,
+} from "@/lib/schedule";
+import { generateManageToken, verifyBookingToken } from "@/lib/tokens";
+import { getAppBaseUrl, sendAppointmentConfirmation } from "@/lib/whatsapp";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const customerName = String(body.customerName || "").trim();
+    const bookingToken = body.bookingToken ? String(body.bookingToken) : "";
+    const rawPhone = body.customerPhone ? String(body.customerPhone) : "";
+    const barberId = String(body.barberId || "");
+    const date = String(body.date || "");
+    const startTime = String(body.startTime || "");
+    const serviceIds: string[] = Array.isArray(body.serviceIds)
+      ? body.serviceIds.map(String)
+      : [];
+
+    if (!customerName || customerName.length < 2) {
+      return NextResponse.json(
+        { error: "Por favor, informe seu nome." },
+        { status: 400 }
+      );
+    }
+
+    let customerPhone = "";
+    if (bookingToken) {
+      const verified = verifyBookingToken(bookingToken);
+      if (verified) {
+        customerPhone = verified.phone;
+      }
+    }
+    if (!customerPhone && rawPhone) {
+      customerPhone = normalizePhone(rawPhone);
+    }
+
+    if (!customerPhone || customerPhone.length < 10) {
+      return NextResponse.json(
+        {
+          error:
+            "WhatsApp não identificado. Acesse pelo link enviado no WhatsApp ou informe seu número com DDD.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!barberId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(startTime)) {
+      return NextResponse.json(
+        { error: "Selecione profissional, data e horário válidos." },
+        { status: 400 }
+      );
+    }
+
+    if (serviceIds.length === 0) {
+      return NextResponse.json(
+        { error: "Selecione pelo menos um serviço." },
+        { status: 400 }
+      );
+    }
+
+    const [config, barber, services, existingAppointments, blocks] =
+      await Promise.all([
+        prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
+        prisma.barber.findUnique({ where: { id: barberId } }),
+        prisma.service.findMany({
+          where: { id: { in: serviceIds }, active: true },
+        }),
+        prisma.appointment.findMany({
+          where: { barberId, date, status: { not: "CANCELED" } },
+          select: { id: true, startTime: true, endTime: true },
+        }),
+        prisma.barberBlock.findMany({
+          where: { barberId, date },
+          select: { startTime: true, endTime: true },
+        }),
+      ]);
+
+    if (!config || !barber || !barber.active) {
+      return NextResponse.json(
+        { error: "Profissional indisponível." },
+        { status: 404 }
+      );
+    }
+
+    if (services.length !== serviceIds.length) {
+      return NextResponse.json(
+        { error: "Um ou mais serviços selecionados não estão disponíveis." },
+        { status: 400 }
+      );
+    }
+
+    const totalDurationMin = services.reduce((acc, s) => acc + s.durationMin, 0);
+    const totalPriceCents = services.reduce((acc, s) => acc + s.priceCents, 0);
+    const totalCostCents = services.reduce((acc, s) => acc + s.costCents, 0);
+    const commissionPct = barber.commissionPct || 0;
+    const commissionCents = Math.round((totalPriceCents * commissionPct) / 100);
+    const netProfitCents = totalPriceCents - totalCostCents - commissionCents;
+
+    const availability = getAvailableSlots({
+      date,
+      totalDurationMin,
+      slotDurationMin: config.slotDurationMin,
+      openingHours: parseOpeningHours(config.openingHoursJson),
+      barber,
+      existingAppointments,
+      blocks,
+    });
+
+    if (availability.closed || !availability.slots.includes(startTime)) {
+      return NextResponse.json(
+        {
+          error:
+            "Este horário não está mais disponível para a duração selecionada. Escolha outro horário.",
+        },
+        { status: 409 }
+      );
+    }
+
+    const endTime = minutesToTime(timeToMinutes(startTime) + totalDurationMin);
+    const manageToken = generateManageToken();
+
+    const appointment = await prisma.appointment.create({
+      data: {
+        manageToken,
+        customerName,
+        customerPhone,
+        barberId,
+        date,
+        startTime,
+        endTime,
+        totalPriceCents,
+        totalCostCents,
+        commissionPct,
+        commissionCents,
+        netProfitCents,
+        totalDurationMin,
+        status: "CONFIRMED",
+        services: {
+          create: services.map((s) => ({
+            serviceId: s.id,
+            serviceName: s.name,
+            priceCents: s.priceCents,
+            costCents: s.costCents,
+            durationMin: s.durationMin,
+          })),
+        },
+      },
+      include: {
+        barber: true,
+        services: true,
+      },
+    });
+
+    const baseUrl = getAppBaseUrl(req.url);
+
+    await sendAppointmentConfirmation({
+      customerName: appointment.customerName,
+      customerPhone: appointment.customerPhone,
+      barberName: appointment.barber.name,
+      date: appointment.date,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      totalPriceCents: appointment.totalPriceCents,
+      totalDurationMin: appointment.totalDurationMin,
+      services: appointment.services,
+      manageToken: appointment.manageToken,
+      barbershopName: config.name,
+      barbershopAddress: config.address,
+      cancelNoticeHours: config.cancelNoticeHours,
+      baseUrl,
+    });
+
+    return NextResponse.json(
+      {
+        appointment,
+        manageUrl: `/agendamento/${appointment.manageToken}`,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Create appointment error:", error);
+    return NextResponse.json(
+      { error: "Erro ao realizar agendamento." },
+      { status: 500 }
+    );
+  }
+}
