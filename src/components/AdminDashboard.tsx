@@ -177,6 +177,18 @@ export default function AdminDashboard() {
   const [filterBarberId, setFilterBarberId] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
+  // Change Password form
+  const [pwdForm, setPwdForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
   // Edit Service state
   const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
   const [editSvcForm, setEditSvcForm] = useState({
@@ -570,6 +582,99 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwdFeedback(null);
+
+    if (pwdForm.newPassword.length < 6) {
+      setPwdFeedback({
+        type: "err",
+        text: "A nova senha deve ter pelo menos 6 caracteres.",
+      });
+      return;
+    }
+
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      setPwdFeedback({
+        type: "err",
+        text: "A confirmação da nova senha não confere.",
+      });
+      return;
+    }
+
+    setPwdLoading(true);
+    try {
+      const res = await fetch("/api/admin/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: pwdForm.currentPassword,
+          newPassword: pwdForm.newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdFeedback({
+          type: "err",
+          text: data.error || "Não foi possível alterar a senha.",
+        });
+        return;
+      }
+      setPwdForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPwdFeedback({
+        type: "ok",
+        text: "Senha alterada com sucesso! Use a nova senha no próximo login.",
+      });
+      showToast("Senha do painel alterada!");
+    } catch {
+      setPwdFeedback({ type: "err", text: "Erro de conexão ao alterar senha." });
+    } finally {
+      setPwdLoading(false);
+    }
+  }
+
+  const groupedByBarber = useMemo(() => {
+    const visibleBarbers =
+      filterBarberId === "all"
+        ? barbers
+        : barbers.filter((b) => b.id === filterBarberId);
+
+    const groups = visibleBarbers.map((barber) => ({
+      barber,
+      items: appointments.filter((a) => a.barber.id === barber.id),
+    }));
+
+    // Include any appointment whose barber isn't in the active list
+    const knownIds = new Set(visibleBarbers.map((b) => b.id));
+    const extras = appointments.filter((a) => !knownIds.has(a.barber.id));
+    if (extras.length > 0) {
+      const extraMap = new Map<string, { barber: Barber; items: Appointment[] }>();
+      for (const appt of extras) {
+        const cur = extraMap.get(appt.barber.id) || {
+          barber: {
+            id: appt.barber.id,
+            name: appt.barber.name,
+            specialty: "",
+            bio: "",
+            photoUrl: null,
+            commissionPct: 0,
+            workStart: "",
+            workEnd: "",
+            breakStart: null,
+            breakEnd: null,
+            active: false,
+          },
+          items: [],
+        };
+        cur.items.push(appt);
+        extraMap.set(appt.barber.id, cur);
+      }
+      groups.push(...Array.from(extraMap.values()));
+    }
+
+    return groups;
+  }, [barbers, appointments, filterBarberId]);
+
   const stats = useMemo(() => {
     const confirmed = appointments.filter((a) => a.status === "CONFIRMED").length;
     const completed = appointments.filter((a) => a.status === "COMPLETED").length;
@@ -911,76 +1016,175 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            <div className="space-y-3">
-              {appointments.length === 0 ? (
-                <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
-                  Nenhum agendamento encontrado para os filtros selecionados.
-                </div>
-              ) : (
-                appointments.map((appt) => (
-                  <div
-                    key={appt.id}
-                    className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            {/* Quick Barber Selector Pills */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setFilterBarberId("all")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border shrink-0 transition ${
+                  filterBarberId === "all"
+                    ? "bg-[#D97706] border-[#D97706] text-white"
+                    : "bg-[#27272A] border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                }`}
+              >
+                Todos os Barbeiros ({appointments.length})
+              </button>
+              {barbers.map((b) => {
+                const count = appointments.filter((a) => a.barber.id === b.id).length;
+                const active = filterBarberId === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setFilterBarberId(b.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border shrink-0 flex items-center gap-2 transition ${
+                      active
+                        ? "bg-[#D97706]/20 border-[#D97706] text-[#F4F4F5] font-semibold"
+                        : "bg-[#27272A] border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                    }`}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold text-[#D97706]">
-                          {formatDateBR(appt.date)} • {appt.startTime}–{appt.endTime}
-                        </span>
-                        <span
-                          className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                            appt.status === "CONFIRMED"
-                              ? "bg-amber-500/15 text-amber-300"
-                              : appt.status === "COMPLETED"
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "bg-red-500/15 text-red-300"
-                          }`}
-                        >
-                          {appt.status === "CONFIRMED"
-                            ? "Confirmado"
-                            : appt.status === "COMPLETED"
-                            ? "Concluído"
-                            : "Cancelado"}
-                        </span>
-                      </div>
-                      <p className="font-semibold text-base">
-                        {appt.customerName}{" "}
-                        <span className="text-xs font-normal text-zinc-400">
-                          ({appt.customerPhone})
-                        </span>
-                      </p>
-                      <p className="text-xs text-zinc-300">
-                        Barbeiro: <strong>{appt.barber.name}</strong> •{" "}
-                        {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
-                        <strong className="text-[#D97706]">
-                          {formatPrice(appt.totalPriceCents)}
-                        </strong>
-                      </p>
-                    </div>
+                    {b.photoUrl ? (
+                      <img
+                        src={b.photoUrl}
+                        alt={b.name}
+                        className="w-5 h-5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="w-5 h-5 rounded-full bg-[#121212] text-[10px] text-[#D97706] flex items-center justify-center font-bold">
+                        {getInitials(b.name)}
+                      </span>
+                    )}
+                    <span>{b.name}</span>
+                    {filterBarberId === "all" && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#121212] text-[10px] text-[#D97706] font-bold">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-                    {appt.status === "CONFIRMED" && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => updateAppointmentStatus(appt.id, "COMPLETED")}
-                          className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Concluir
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateAppointmentStatus(appt.id, "CANCELED")}
-                          className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1.5"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Cancelar
-                        </button>
+            {/* Appointments Grouped by Barber */}
+            <div
+              className={`grid gap-5 ${
+                filterBarberId === "all"
+                  ? "grid-cols-1 lg:grid-cols-2"
+                  : "grid-cols-1"
+              }`}
+            >
+              {groupedByBarber.map(({ barber, items }) => (
+                <div
+                  key={barber.id}
+                  className="bg-[#27272A] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col"
+                >
+                  {/* Barber Column Header */}
+                  <div className="px-4 py-3.5 bg-[#1C1C1F] border-b border-zinc-800 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {barber.photoUrl ? (
+                        <img
+                          src={barber.photoUrl}
+                          alt={barber.name}
+                          className="w-10 h-10 rounded-full object-cover border-2 border-[#D97706]/70 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D97706]/30 to-[#121212] border border-[#D97706]/60 flex items-center justify-center font-serif font-bold text-sm text-[#D97706] shrink-0">
+                          {getInitials(barber.name)}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-sm sm:text-base text-[#F4F4F5] truncate">
+                          {barber.name}
+                        </h3>
+                        {barber.specialty && (
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            {barber.specialty}
+                          </p>
+                        )}
                       </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-[#121212] border border-zinc-800 text-xs font-semibold text-[#D97706] shrink-0">
+                      {items.length} {items.length === 1 ? "agend." : "agends."}
+                    </span>
+                  </div>
+
+                  {/* Barber Appointments */}
+                  <div className="p-3.5 space-y-2.5 flex-1">
+                    {items.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-zinc-500">
+                        Nenhum agendamento para {barber.name} neste filtro.
+                      </div>
+                    ) : (
+                      items.map((appt) => (
+                        <div
+                          key={appt.id}
+                          className="bg-[#121212] border border-zinc-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs sm:text-sm font-bold text-[#D97706]">
+                                {formatDateBR(appt.date)} • {appt.startTime}–{appt.endTime}
+                              </span>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                                  appt.status === "CONFIRMED"
+                                    ? "bg-amber-500/15 text-amber-300"
+                                    : appt.status === "COMPLETED"
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "bg-red-500/15 text-red-300"
+                                }`}
+                              >
+                                {appt.status === "CONFIRMED"
+                                  ? "Confirmado"
+                                  : appt.status === "COMPLETED"
+                                  ? "Concluído"
+                                  : "Cancelado"}
+                              </span>
+                            </div>
+                            <p className="font-semibold text-sm text-[#F4F4F5]">
+                              {appt.customerName}{" "}
+                              <span className="text-xs font-normal text-zinc-400">
+                                ({appt.customerPhone})
+                              </span>
+                            </p>
+                            <p className="text-xs text-zinc-300">
+                              {appt.services.map((s) => s.serviceName).join(" + ")} •{" "}
+                              <strong className="text-[#D97706]">
+                                {formatPrice(appt.totalPriceCents)}
+                              </strong>
+                            </p>
+                          </div>
+
+                          {appt.status === "CONFIRMED" && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateAppointmentStatus(appt.id, "COMPLETED")
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Concluir
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateAppointmentStatus(appt.id, "CANCELED")
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Cancelar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
                     )}
                   </div>
-                ))
-              )}
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -1758,9 +1962,10 @@ export default function AdminDashboard() {
 
         {/* CONFIG TAB */}
         {tab === "config" && config && (
+          <div className="max-w-3xl space-y-6">
           <form
             onSubmit={handleSaveConfig}
-            className="max-w-3xl bg-[#27272A] border border-zinc-800 rounded-2xl p-6 space-y-5"
+            className="bg-[#27272A] border border-zinc-800 rounded-2xl p-6 space-y-5"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-xl font-bold">
@@ -1923,6 +2128,96 @@ export default function AdminDashboard() {
               Salvar Configurações
             </button>
           </form>
+
+          {/* Change Admin Password Card */}
+          <form
+            onSubmit={handleChangePassword}
+            className="bg-[#27272A] border border-zinc-800 rounded-2xl p-6 space-y-4"
+          >
+            <div className="flex items-center gap-2.5">
+              <Lock className="w-5 h-5 text-[#D97706]" />
+              <div>
+                <h3 className="font-serif text-lg font-bold">
+                  Alterar Senha do Painel Administrativo
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Troque a senha padrão para proteger o acesso ao painel ({user.email}).
+                </p>
+              </div>
+            </div>
+
+            {pwdFeedback && (
+              <div
+                className={`p-3 rounded-xl border text-xs ${
+                  pwdFeedback.type === "ok"
+                    ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
+                    : "bg-red-950/50 border-red-500/40 text-red-200"
+                }`}
+              >
+                {pwdFeedback.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Senha Atual
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={pwdForm.currentPassword}
+                  onChange={(e) =>
+                    setPwdForm({ ...pwdForm, currentPassword: e.target.value })
+                  }
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Nova Senha (mín. 6)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={pwdForm.newPassword}
+                  onChange={(e) =>
+                    setPwdForm({ ...pwdForm, newPassword: e.target.value })
+                  }
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Confirmar Nova Senha
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={pwdForm.confirmPassword}
+                  onChange={(e) =>
+                    setPwdForm({ ...pwdForm, confirmPassword: e.target.value })
+                  }
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={pwdLoading}
+              className="px-5 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2 transition"
+            >
+              <Lock className="w-4 h-4" />
+              {pwdLoading ? "Alterando..." : "Atualizar Senha"}
+            </button>
+          </form>
+          </div>
         )}
 
         {/* WHATSAPP LOGS TAB */}
