@@ -94,6 +94,7 @@ interface OpeningDay {
 }
 
 interface ConfigData {
+  slug?: string;
   name: string;
   slogan: string;
   address: string;
@@ -1010,13 +1011,17 @@ export default function AdminDashboard() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/"
+              href={config?.slug ? `/b/${config.slug}` : "/"}
               className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition"
             >
               Ver Site
             </Link>
             <Link
-              href="/simulador"
+              href={
+                config?.slug
+                  ? `/simulador?slug=${encodeURIComponent(config.slug)}`
+                  : "/simulador"
+              }
               className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-xs text-emerald-300 border border-emerald-500/30 transition"
             >
               Simulador WA
@@ -2546,7 +2551,11 @@ export default function AdminDashboard() {
                 Histórico de Mensagens WhatsApp
               </h2>
               <Link
-                href="/simulador"
+                href={
+                  config?.slug
+                    ? `/simulador?slug=${encodeURIComponent(config.slug)}`
+                    : "/simulador"
+                }
                 className="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold"
               >
                 Abrir Simulador WhatsApp

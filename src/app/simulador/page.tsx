@@ -23,6 +23,12 @@ interface MessageItem {
   createdAt: string;
 }
 
+interface BarbershopInfo {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 function renderMessageWithLinks(text: string) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const parts = text.split(urlRegex);
@@ -31,7 +37,12 @@ function renderMessageWithLinks(text: string) {
       let href = part;
       try {
         const u = new URL(part);
-        if (u.hostname === "localhost" || u.hostname === "127.0.0.1") {
+        if (
+          typeof window !== "undefined" &&
+          (u.hostname === "localhost" ||
+            u.hostname === "127.0.0.1" ||
+            u.origin === window.location.origin)
+        ) {
           href = u.pathname + u.search;
         }
       } catch {
@@ -55,10 +66,12 @@ function renderMessageWithLinks(text: string) {
 function SimulatorContent() {
   const searchParams = useSearchParams();
   const initialPhone = searchParams.get("phone") || "11999998888";
+  const slug = searchParams.get("slug") || "";
 
   const [phone, setPhone] = useState(initialPhone);
   const [inputText, setInputText] = useState("");
   const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [barbershop, setBarbershop] = useState<BarbershopInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -66,11 +79,14 @@ function SimulatorContent() {
   async function fetchMessages(targetPhone: string) {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/whatsapp/simulator?phone=${encodeURIComponent(targetPhone)}`
-      );
+      const qs = new URLSearchParams({ phone: targetPhone });
+      if (slug) qs.set("slug", slug);
+      const res = await fetch(`/api/whatsapp/simulator?${qs.toString()}`);
       const data = await res.json();
       setMessages(data.messages || []);
+      if (data.barbershop) {
+        setBarbershop(data.barbershop);
+      }
     } finally {
       setLoading(false);
     }
@@ -79,7 +95,7 @@ function SimulatorContent() {
   useEffect(() => {
     fetchMessages(phone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -92,17 +108,27 @@ function SimulatorContent() {
       const res = await fetch("/api/whatsapp/simulator", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, text }),
+        body: JSON.stringify({ phone, text, slug: slug || barbershop?.slug }),
       });
       const data = await res.json();
       if (data.messages) {
         setMessages(data.messages);
+      }
+      if (data.barbershop) {
+        setBarbershop(data.barbershop);
       }
       setInputText("");
     } finally {
       setSending(false);
     }
   }
+
+  const barbershopName = barbershop?.name || "Carregando barbearia...";
+  const backHref = barbershop?.slug
+    ? `/b/${barbershop.slug}`
+    : slug
+    ? `/b/${slug}`
+    : "/";
 
   return (
     <div className="min-h-screen bg-[#121212] text-[#F4F4F5] flex flex-col">
@@ -111,17 +137,21 @@ function SimulatorContent() {
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href={backHref}
               className="p-2 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-zinc-300 transition"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div>
               <h1 className="font-serif font-bold text-base sm:text-lg">
-                Simulador WhatsApp — Navalha &amp; Brasa
+                Simulador WhatsApp — {barbershopName}
               </h1>
               <p className="text-xs text-zinc-400">
-                Teste o fluxo completo: Bio do Instagram → Saudação + Link → Agendamento → Confirmação &amp; Cancelamento
+                Instância:{" "}
+                <span className="text-amber-400 font-medium">
+                  {barbershop?.slug || slug || "padrão"}
+                </span>{" "}
+                • Bio do Instagram → Saudação + Link → Agendamento → Confirmação
               </p>
             </div>
           </div>
@@ -155,7 +185,9 @@ function SimulatorContent() {
                 onClick={() => fetchMessages(phone)}
                 className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs flex items-center gap-1.5 transition"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                />
                 Atualizar
               </button>
             </div>
@@ -165,7 +197,9 @@ function SimulatorContent() {
             type="button"
             disabled={sending}
             onClick={() =>
-              sendMessage("Olá! Vim pelo link da bio do Instagram e gostaria de agendar um horário.")
+              sendMessage(
+                "Olá! Vim pelo link da bio do Instagram e gostaria de agendar um horário."
+              )
             }
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D97706] to-[#B45309] hover:opacity-95 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-[#D97706]/20 transition"
           >
@@ -183,7 +217,7 @@ function SimulatorContent() {
             </div>
             <div>
               <p className="font-semibold text-sm text-[#E9EDEF]">
-                Barbearia Navalha &amp; Brasa
+                {barbershopName}
               </p>
               <p className="text-[11px] text-emerald-400">
                 Conta comercial • Resposta automática ativa
@@ -199,21 +233,31 @@ function SimulatorContent() {
                   Nenhuma mensagem nesta conversa ainda.
                 </p>
                 <p className="text-xs mt-1 max-w-sm">
-                  Clique em <strong className="text-[#D97706]">Simular clique na Bio do Insta</strong>{" "}
-                  acima ou envie um &quot;Oi&quot; abaixo para receber a saudação e o link exclusivo de agendamento.
+                  Clique em{" "}
+                  <strong className="text-[#D97706]">
+                    Simular clique na Bio do Insta
+                  </strong>{" "}
+                  acima ou envie um &quot;Oi&quot; abaixo para receber a saudação
+                  e o link exclusivo de agendamento de{" "}
+                  <strong className="text-zinc-200">{barbershopName}</strong>.
                 </p>
               </div>
             ) : (
               messages.map((msg) => {
                 const isClient = msg.direction === "INBOUND";
-                const timeStr = new Date(msg.createdAt).toLocaleTimeString("pt-BR", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
+                const timeStr = new Date(msg.createdAt).toLocaleTimeString(
+                  "pt-BR",
+                  {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }
+                );
                 return (
                   <div
                     key={msg.id}
-                    className={`flex ${isClient ? "justify-end" : "justify-start"}`}
+                    className={`flex ${
+                      isClient ? "justify-end" : "justify-start"
+                    }`}
                   >
                     <div
                       className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed shadow ${

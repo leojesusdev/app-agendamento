@@ -29,6 +29,7 @@ interface OpeningDay {
 }
 
 interface BarbershopConfig {
+  slug?: string;
   name: string;
   slogan: string;
   address: string;
@@ -385,7 +386,11 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 <ExternalLink className="w-4 h-4" />
               </Link>
               <Link
-                href={`/simulador?phone=${encodeURIComponent(appt.customerPhone)}`}
+                href={`/simulador?phone=${encodeURIComponent(appt.customerPhone)}${
+                  config?.slug || slug
+                    ? `&slug=${encodeURIComponent(config?.slug || slug || "")}`
+                    : ""
+                }`}
                 className="w-full py-3 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-medium text-sm flex items-center justify-center gap-2 transition"
               >
                 <MessageCircle className="w-4 h-4" />
@@ -448,7 +453,11 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
             <div className="flex items-center gap-2">
               <Link
-                href="/simulador"
+                href={
+                  config?.slug || slug
+                    ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
+                    : "/simulador"
+                }
                 title="Simulador WhatsApp"
                 className="px-2.5 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-emerald-400 border border-zinc-700 flex items-center gap-1.5 transition"
               >
@@ -504,7 +513,11 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               </span>
             </div>
             <Link
-              href="/simulador"
+              href={
+                config?.slug || slug
+                  ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
+                  : "/simulador"
+              }
               className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/30 font-medium transition"
             >
               Abrir Simulador
