@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agendabarber}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque_essa_senha_postgres}
@@ -14,26 +16,46 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   evolution:
     image: atendai/evolution-api:v2.2.3
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
-    ports:
-      - "8080:8080"
+        condition: service_healthy
+    # Sem 'ports:' públicos — Evolution API fica 100% privada na rede interna Docker.
+    expose:
+      - "8080"
     environment:
-      SERVER_URL: ${EVOLUTION_PUBLIC_URL:-http://localhost:8080}
+      SERVER_URL: ${EVOLUTION_PUBLIC_URL:-http://evolution:8080}
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-troque_essa_chave_evolution}
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
@@ -50,19 +72,33 @@ services:
       DEL_INSTANCE: "false"
     volumes:
       - evolution_instances:/evolution/instances
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   app:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
       evolution:
         condition: service_started
-    ports:
-      - "3000:3000"
+    # Sem 'ports:' públicos — Coolify roteia HTTPS (443) direto para a porta interna 3000.
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-agendabarber}:${POSTGRES_PASSWORD:-troque_essa_senha_postgres}@postgres:5432/${POSTGRES_DB:-agendabarber}
@@ -73,6 +109,7 @@ services:
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-troque_essa_senha_superadmin}
       WHATSAPP_PROVIDER: evolution
       EVOLUTION_API_URL: http://evolution:8080
+      EVOLUTION_WEBHOOK_BASE_URL: http://app:3000
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-troque_essa_chave_evolution}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mercadopago}
       MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
@@ -81,6 +118,11 @@ services:
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-suporte@seudominio.com.br}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-AgendaBarber <nao-responda@seudominio.com.br>}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   postgres_data:

@@ -37,7 +37,10 @@ export async function GET(req: NextRequest) {
   }
 
   const instanceName = barbershop.whatsappInstance || barbershop.slug;
-  const webhookUrl = `${getAppBaseUrl(req.url)}/api/whatsapp/webhook?slug=${barbershop.slug}`;
+  const webhookBase = (
+    process.env.EVOLUTION_WEBHOOK_BASE_URL || getAppBaseUrl(req.url)
+  ).replace(/\/$/, "");
+  const webhookUrl = `${webhookBase}/api/whatsapp/webhook?slug=${barbershop.slug}`;
   const creds = resolveEvolutionCreds(barbershop);
 
   if (!creds) {
@@ -110,7 +113,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const webhookUrl = `${getAppBaseUrl(req.url)}/api/whatsapp/webhook?slug=${barbershop.slug}`;
+  const webhookBase = (
+    process.env.EVOLUTION_WEBHOOK_BASE_URL || getAppBaseUrl(req.url)
+  ).replace(/\/$/, "");
+  const webhookUrl = `${webhookBase}/api/whatsapp/webhook?slug=${barbershop.slug}`;
 
   if (action === "disconnect") {
     await logoutEvolutionInstance(creds, instanceName);
