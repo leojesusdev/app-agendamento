@@ -71,7 +71,32 @@ body {
   background-color: var(--md-bg);
   color: var(--md-on-surface);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, .font-serif {
+  letter-spacing: -0.01em;
+}
+
+/* Números alinhados e fáceis de ler em preços, horários e dashboard */
+table, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Garante tamanho mínimo legível em telas mobile/tablet (sem micro-texto de 10px/11px) */
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.78rem !important;
+  line-height: 1.2rem !important;
+}
+
+.text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
 }
 
 /* Accessible keyboard focus ring across all interactive elements */
