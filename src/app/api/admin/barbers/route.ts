@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
+import { validateBarberSchedule } from "@/lib/validation";
 
 export async function GET() {
   const session = await getOwnerSession();
@@ -31,20 +32,31 @@ export async function POST(req: NextRequest) {
   const specialty = String(body.specialty || "").trim();
   const bio = String(body.bio || "").trim();
   const photoUrl = body.photoUrl ? String(body.photoUrl).trim() : null;
-  const commissionPct = Math.min(
-    100,
-    Math.max(0, Math.round(Number(body.commissionPct) || 0))
-  );
-  const workStart = String(body.workStart || "09:00");
-  const workEnd = String(body.workEnd || "19:00");
-  const breakStart = body.breakStart ? String(body.breakStart) : null;
-  const breakEnd = body.breakEnd ? String(body.breakEnd) : null;
+  const commissionPct =
+    body.commissionPct === undefined || body.commissionPct === ""
+      ? 0
+      : Number(body.commissionPct);
+  const workStart = String(body.workStart || "09:00").trim();
+  const workEnd = String(body.workEnd || "19:00").trim();
+  const breakStart = body.breakStart ? String(body.breakStart).trim() : null;
+  const breakEnd = body.breakEnd ? String(body.breakEnd).trim() : null;
 
-  if (!name) {
+  if (name.length < 2) {
     return NextResponse.json(
-      { error: "Informe o nome do profissional." },
+      { error: "Informe o nome do profissional (mínimo 2 caracteres)." },
       { status: 400 }
     );
+  }
+
+  const scheduleError = validateBarberSchedule({
+    workStart,
+    workEnd,
+    breakStart,
+    breakEnd,
+    commissionPct,
+  });
+  if (scheduleError) {
+    return NextResponse.json({ error: scheduleError }, { status: 400 });
   }
 
   const count = await prisma.barber.count({
@@ -57,7 +69,7 @@ export async function POST(req: NextRequest) {
       specialty,
       bio,
       photoUrl,
-      commissionPct,
+      commissionPct: Math.round(commissionPct),
       workStart,
       workEnd,
       breakStart,

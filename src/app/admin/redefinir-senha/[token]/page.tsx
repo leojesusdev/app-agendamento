@@ -3,6 +3,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Flame, Lock, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
+import { validatePassword } from "@/lib/validation";
 
 export default function ResetPasswordPage({
   params,
@@ -45,8 +46,9 @@ export default function ResetPasswordPage({
     e.preventDefault();
     setError(null);
 
-    if (newPassword.length < 6) {
-      setError("A nova senha deve ter pelo menos 6 caracteres.");
+    const pwdErr = validatePassword(newPassword);
+    if (pwdErr) {
+      setError(pwdErr);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -86,7 +88,7 @@ export default function ResetPasswordPage({
           </div>
           <h1 className="font-serif text-2xl font-bold">Redefinir Senha</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Painel Administrativo — Navalha &amp; Brasa
+            Painel Administrativo — AgendaBarber
           </p>
         </div>
 

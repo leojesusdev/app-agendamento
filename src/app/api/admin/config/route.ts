@@ -4,6 +4,7 @@ import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
 import { parseOpeningHours } from "@/lib/schedule";
 import { getBarbershopPublicUrl } from "@/lib/tenant";
+import { validateWhatsAppInput } from "@/lib/validation";
 
 export async function GET(req: NextRequest) {
   const session = await getOwnerSession();
@@ -67,12 +68,31 @@ export async function PATCH(req: NextRequest) {
   if (body.address !== undefined) data.address = String(body.address).trim();
   if (body.logoUrl !== undefined)
     data.logoUrl = body.logoUrl ? String(body.logoUrl).trim() : null;
-  if (body.whatsappNumber !== undefined)
-    data.whatsappNumber = String(body.whatsappNumber).replace(/\D/g, "");
+  if (body.whatsappNumber !== undefined) {
+    const waCheck = validateWhatsAppInput(String(body.whatsappNumber || ""));
+    if (!waCheck.valid) {
+      return NextResponse.json(
+        { error: waCheck.error || "Número de WhatsApp inválido." },
+        { status: 400 }
+      );
+    }
+    data.whatsappNumber = waCheck.normalized;
+  }
   if (body.welcomeMessage !== undefined)
     data.welcomeMessage = String(body.welcomeMessage);
-  if (body.cancelNoticeHours !== undefined)
-    data.cancelNoticeHours = Math.max(0, Number(body.cancelNoticeHours) || 0);
+  if (body.cancelNoticeHours !== undefined) {
+    const rawHours = Number(body.cancelNoticeHours);
+    if (!Number.isFinite(rawHours) || rawHours < 0 || rawHours > 168) {
+      return NextResponse.json(
+        {
+          error:
+            "A antecedência mínima para cancelamento deve ser um número entre 0 e 168 horas.",
+        },
+        { status: 400 }
+      );
+    }
+    data.cancelNoticeHours = Math.round(rawHours);
+  }
   if (body.openingHours !== undefined)
     data.openingHoursJson = JSON.stringify(body.openingHours);
 

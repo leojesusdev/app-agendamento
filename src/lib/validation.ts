@@ -74,6 +74,69 @@ export function getPasswordChecks(password: string) {
   };
 }
 
+export function validatePassword(password: string): string | null {
+  const pwd = getPasswordChecks(password);
+  if (!pwd.minLength) {
+    return "A senha deve ter pelo menos 8 caracteres.";
+  }
+  if (password.length > 72) {
+    return "A senha deve ter no máximo 72 caracteres.";
+  }
+  if (!pwd.hasLetter || !pwd.hasNumber) {
+    return "A senha deve combinar letras e números (não pode ser só números ou só letras).";
+  }
+  if (!pwd.notWeak) {
+    return "Senha muito fraca ou com sequência óbvia (ex: 12345678). Escolha uma senha mais segura.";
+  }
+  return null;
+}
+
+const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function validateBarberSchedule(params: {
+  workStart: string;
+  workEnd: string;
+  breakStart?: string | null;
+  breakEnd?: string | null;
+  commissionPct?: number;
+}): string | null {
+  const { workStart, workEnd, breakStart, breakEnd, commissionPct } = params;
+
+  if (!HHMM_REGEX.test(workStart) || !HHMM_REGEX.test(workEnd)) {
+    return "Informe horários de turno válidos no formato HH:MM.";
+  }
+  if (workStart >= workEnd) {
+    return "Turno inválido: o horário de término deve ser maior que o horário de início.";
+  }
+
+  const hasBreakStart = Boolean(breakStart && breakStart.trim());
+  const hasBreakEnd = Boolean(breakEnd && breakEnd.trim());
+
+  if (hasBreakStart !== hasBreakEnd) {
+    return "Para definir pausa/almoço, informe tanto o início quanto o fim da pausa.";
+  }
+
+  if (hasBreakStart && hasBreakEnd && breakStart && breakEnd) {
+    if (!HHMM_REGEX.test(breakStart) || !HHMM_REGEX.test(breakEnd)) {
+      return "Informe horários de pausa válidos no formato HH:MM.";
+    }
+    if (breakStart >= breakEnd) {
+      return "Pausa inválida: o fim da pausa deve ser maior que o início.";
+    }
+    if (breakStart < workStart || breakEnd > workEnd) {
+      return `A pausa (${breakStart}–${breakEnd}) deve estar dentro do turno do barbeiro (${workStart}–${workEnd}).`;
+    }
+  }
+
+  if (commissionPct !== undefined) {
+    if (!Number.isFinite(commissionPct) || commissionPct < 0 || commissionPct > 100) {
+      return "A comissão deve ser um número entre 0% e 100%.";
+    }
+  }
+
+  return null;
+}
+
 export function validateWhatsAppInput(raw: string): {
   valid: boolean;
   normalized: string;

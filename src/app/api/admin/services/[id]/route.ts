@@ -27,17 +27,60 @@ export async function PATCH(
   }
 
   const body = await req.json();
-
   const data: Record<string, unknown> = {};
-  if (body.name !== undefined) data.name = String(body.name).trim();
+
+  if (body.name !== undefined) {
+    const newName = String(body.name).trim();
+    if (newName.length < 2) {
+      return NextResponse.json(
+        { error: "O nome do serviço deve ter pelo menos 2 caracteres." },
+        { status: 400 }
+      );
+    }
+    const duplicate = await prisma.service.findFirst({
+      where: {
+        barbershopId: session.barbershopId,
+        id: { not: id },
+        name: { equals: newName, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      return NextResponse.json(
+        { error: "Já existe outro serviço cadastrado com esse nome." },
+        { status: 409 }
+      );
+    }
+    data.name = newName;
+  }
+
   if (body.description !== undefined)
     data.description = String(body.description).trim();
-  if (body.priceCents !== undefined)
-    data.priceCents = Math.max(0, Math.round(Number(body.priceCents) || 0));
-  if (body.costCents !== undefined)
-    data.costCents = Math.max(0, Math.round(Number(body.costCents) || 0));
+
+  if (body.priceCents !== undefined) {
+    const rawPrice = Number(body.priceCents);
+    if (!Number.isFinite(rawPrice) || Math.round(rawPrice) <= 0) {
+      return NextResponse.json(
+        { error: "O preço do serviço deve ser maior que zero." },
+        { status: 400 }
+      );
+    }
+    data.priceCents = Math.round(rawPrice);
+  }
+
+  if (body.costCents !== undefined) {
+    const rawCost = Number(body.costCents);
+    if (!Number.isFinite(rawCost) || Math.round(rawCost) < 0) {
+      return NextResponse.json(
+        { error: "O custo do serviço não pode ser negativo." },
+        { status: 400 }
+      );
+    }
+    data.costCents = Math.round(rawCost);
+  }
+
   if (body.durationMin !== undefined)
-    data.durationMin = Math.max(30, Number(body.durationMin) || 30);
+    data.durationMin = Math.max(15, Math.round(Number(body.durationMin) || 30));
   if (body.active !== undefined) data.active = Boolean(body.active);
 
   const service = await prisma.service.update({

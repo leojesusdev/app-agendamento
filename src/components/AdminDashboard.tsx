@@ -31,6 +31,11 @@ import {
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
 import SupportTab from "@/components/SupportTab";
+import {
+  validateBarberSchedule,
+  validatePassword,
+  validateWhatsAppInput,
+} from "@/lib/validation";
 
 interface AdminUser {
   id: string;
@@ -178,7 +183,12 @@ export default function AdminDashboard() {
     | "support"
   >("dashboard");
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    text: string;
+    type?: "ok" | "err";
+    undoAppointmentId?: string;
+  } | null>(null);
+  const [confirmCancelApptId, setConfirmCancelApptId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   // Data
@@ -261,9 +271,16 @@ export default function AdminDashboard() {
     reason: "",
   });
 
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+  function showToast(
+    msg: string,
+    type: "ok" | "err" = "ok",
+    undoAppointmentId?: string
+  ) {
+    setToast({ text: msg, type, undoAppointmentId });
+    setTimeout(
+      () => setToast((cur) => (cur?.text === msg ? null : cur)),
+      undoAppointmentId ? 8000 : 4500
+    );
   }
 
   async function uploadImageFile(file: File): Promise<string | null> {
@@ -470,9 +487,19 @@ export default function AdminDashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      showToast("Status do agendamento atualizado!");
+      setConfirmCancelApptId(null);
+      if (status === "CANCELED") {
+        showToast("Agendamento cancelado.", "ok", id);
+      } else if (status === "CONFIRMED") {
+        showToast("Agendamento reativado!");
+      } else {
+        showToast("Agendamento concluído!");
+      }
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao atualizar agendamento.", "err");
     }
   }
 
@@ -490,12 +517,21 @@ export default function AdminDashboard() {
 
   async function handleSaveServiceEdit(e: React.FormEvent, id: string) {
     e.preventDefault();
-    const priceCents = Math.round(
-      parseFloat(editSvcForm.priceReais.replace(",", ".")) * 100
-    );
-    const costCents = Math.round(
-      (parseFloat(editSvcForm.costReais.replace(",", ".")) || 0) * 100
-    );
+    const parsedPrice = parseFloat(editSvcForm.priceReais.replace(",", "."));
+    const parsedCost =
+      editSvcForm.costReais.trim() === ""
+        ? 0
+        : parseFloat(editSvcForm.costReais.replace(",", "."));
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      showToast("O preço do serviço deve ser maior que zero.", "err");
+      return;
+    }
+    if (!Number.isFinite(parsedCost) || parsedCost < 0) {
+      showToast("O custo do serviço não pode ser negativo.", "err");
+      return;
+    }
+    const priceCents = Math.round(parsedPrice * 100);
+    const costCents = Math.round(parsedCost * 100);
     const res = await fetch(`/api/admin/services/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -507,21 +543,33 @@ export default function AdminDashboard() {
         durationMin: Number(editSvcForm.durationMin) || 30,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setEditingSvcId(null);
       showToast("Serviço atualizado com sucesso!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao atualizar serviço.", "err");
     }
   }
 
   async function handleAddService(e: React.FormEvent) {
     e.preventDefault();
-    const priceCents = Math.round(
-      parseFloat(newSvc.priceReais.replace(",", ".")) * 100
-    );
-    const costCents = Math.round(
-      (parseFloat(newSvc.costReais.replace(",", ".")) || 0) * 100
-    );
+    const parsedPrice = parseFloat(newSvc.priceReais.replace(",", "."));
+    const parsedCost =
+      newSvc.costReais.trim() === ""
+        ? 0
+        : parseFloat(newSvc.costReais.replace(",", "."));
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      showToast("O preço do serviço deve ser maior que zero.", "err");
+      return;
+    }
+    if (!Number.isFinite(parsedCost) || parsedCost < 0) {
+      showToast("O custo do serviço não pode ser negativo.", "err");
+      return;
+    }
+    const priceCents = Math.round(parsedPrice * 100);
+    const costCents = Math.round(parsedCost * 100);
     const res = await fetch("/api/admin/services", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -533,6 +581,7 @@ export default function AdminDashboard() {
         durationMin: Number(newSvc.durationMin) || 30,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewSvc({
         name: "",
@@ -543,6 +592,8 @@ export default function AdminDashboard() {
       });
       showToast("Serviço adicionado!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao adicionar serviço.", "err");
     }
   }
 
@@ -576,6 +627,22 @@ export default function AdminDashboard() {
 
   async function handleSaveBarberEdit(e: React.FormEvent, id: string) {
     e.preventDefault();
+    const commissionPct =
+      editBarberForm.commissionPct.trim() === ""
+        ? 0
+        : Number(editBarberForm.commissionPct);
+    const scheduleErr = validateBarberSchedule({
+      workStart: editBarberForm.workStart,
+      workEnd: editBarberForm.workEnd,
+      breakStart: editBarberForm.breakStart || null,
+      breakEnd: editBarberForm.breakEnd || null,
+      commissionPct,
+    });
+    if (scheduleErr) {
+      showToast(scheduleErr, "err");
+      return;
+    }
+
     const res = await fetch(`/api/admin/barbers/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -584,31 +651,51 @@ export default function AdminDashboard() {
         specialty: editBarberForm.specialty,
         bio: editBarberForm.bio,
         photoUrl: editBarberForm.photoUrl || null,
-        commissionPct: Number(editBarberForm.commissionPct) || 0,
+        commissionPct,
         workStart: editBarberForm.workStart,
         workEnd: editBarberForm.workEnd,
         breakStart: editBarberForm.breakStart || null,
         breakEnd: editBarberForm.breakEnd || null,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setEditingBarberId(null);
       showToast("Dados do profissional atualizados!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao atualizar profissional.", "err");
     }
   }
 
   async function handleAddBarber(e: React.FormEvent) {
     e.preventDefault();
+    const commissionPct =
+      newBarber.commissionPct.trim() === ""
+        ? 0
+        : Number(newBarber.commissionPct);
+    const scheduleErr = validateBarberSchedule({
+      workStart: newBarber.workStart,
+      workEnd: newBarber.workEnd,
+      breakStart: newBarber.breakStart || null,
+      breakEnd: newBarber.breakEnd || null,
+      commissionPct,
+    });
+    if (scheduleErr) {
+      showToast(scheduleErr, "err");
+      return;
+    }
+
     const res = await fetch("/api/admin/barbers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...newBarber,
         photoUrl: newBarber.photoUrl || null,
-        commissionPct: Number(newBarber.commissionPct) || 0,
+        commissionPct,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewBarber({
         name: "",
@@ -623,6 +710,8 @@ export default function AdminDashboard() {
       });
       showToast("Barbeiro cadastrado!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao cadastrar barbeiro.", "err");
     }
   }
 
@@ -645,10 +734,13 @@ export default function AdminDashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newBlock),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewBlock((prev) => ({ ...prev, reason: "" }));
       showToast("Bloqueio de agenda criado!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao criar bloqueio.", "err");
     }
   }
 
@@ -663,14 +755,33 @@ export default function AdminDashboard() {
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
     if (!config) return;
+
+    const waCheck = validateWhatsAppInput(config.whatsappNumber || "");
+    if (!waCheck.valid) {
+      showToast(waCheck.error || "Número de WhatsApp inválido.", "err");
+      return;
+    }
+
+    const hours = Number(config.cancelNoticeHours);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 168) {
+      showToast(
+        "A antecedência mínima para cancelamento deve ser entre 0 e 168 horas.",
+        "err"
+      );
+      return;
+    }
+
     const res = await fetch("/api/admin/config", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast("Configurações salvas com sucesso!");
       loadAllData();
+    } else {
+      showToast(data.error || "Erro ao salvar configurações.", "err");
     }
   }
 
@@ -678,10 +789,11 @@ export default function AdminDashboard() {
     e.preventDefault();
     setPwdFeedback(null);
 
-    if (pwdForm.newPassword.length < 6) {
+    const pwdErr = validatePassword(pwdForm.newPassword);
+    if (pwdErr) {
       setPwdFeedback({
         type: "err",
-        text: "A nova senha deve ter pelo menos 6 caracteres.",
+        text: pwdErr,
       });
       return;
     }
@@ -1178,8 +1290,25 @@ export default function AdminDashboard() {
       )}
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#D97706] text-white text-sm font-medium shadow-xl">
-          {toast}
+        <div
+          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl text-white text-sm font-medium shadow-xl flex items-center gap-3 ${
+            toast.type === "err"
+              ? "bg-red-600 border border-red-400/50"
+              : "bg-[#D97706] border border-amber-400/40"
+          }`}
+        >
+          <span>{toast.text}</span>
+          {toast.undoAppointmentId && (
+            <button
+              type="button"
+              onClick={() =>
+                updateAppointmentStatus(toast.undoAppointmentId!, "CONFIRMED")
+              }
+              className="shrink-0 px-2.5 py-1 rounded-lg bg-black/25 hover:bg-black/40 text-xs font-bold underline underline-offset-2 transition"
+            >
+              Desfazer
+            </button>
+          )}
         </div>
       )}
 
@@ -1461,16 +1590,35 @@ export default function AdminDashboard() {
                                       <CheckCircle2 className="w-3.5 h-3.5" />
                                       Concluir
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateAppointmentStatus(appt.id, "CANCELED")
-                                      }
-                                      className="px-2.5 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1"
-                                    >
-                                      <XCircle className="w-3.5 h-3.5" />
-                                      Cancelar
-                                    </button>
+                                    {confirmCancelApptId === appt.id ? (
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateAppointmentStatus(appt.id, "CANCELED")
+                                          }
+                                          className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition"
+                                        >
+                                          Confirmar?
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmCancelApptId(null)}
+                                          className="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium transition"
+                                        >
+                                          Não
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmCancelApptId(appt.id)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1"
+                                      >
+                                        <XCircle className="w-3.5 h-3.5" />
+                                        Cancelar
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1533,9 +1681,20 @@ export default function AdminDashboard() {
                                     {formatDateBR(appt.date)} • {appt.startTime}–
                                     {appt.endTime}
                                   </span>
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-red-500/15 text-red-300">
-                                    Cancelado
-                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-red-500/15 text-red-300">
+                                      Cancelado
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAppointmentStatus(appt.id, "CONFIRMED")
+                                      }
+                                      className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-semibold transition"
+                                    >
+                                      Desfazer
+                                    </button>
+                                  </div>
                                 </div>
                                 <p className="text-sm font-medium text-zinc-400">
                                   {appt.customerName}{" "}

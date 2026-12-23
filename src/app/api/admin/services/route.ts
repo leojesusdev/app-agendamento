@@ -29,14 +29,43 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const name = String(body.name || "").trim();
   const description = String(body.description || "").trim();
-  const priceCents = Math.max(0, Math.round(Number(body.priceCents) || 0));
-  const costCents = Math.max(0, Math.round(Number(body.costCents) || 0));
-  const durationMin = Math.max(30, Number(body.durationMin) || 30);
+  const rawPrice = Number(body.priceCents);
+  const rawCost = body.costCents === undefined ? 0 : Number(body.costCents);
+  const durationMin = Math.max(15, Math.round(Number(body.durationMin) || 30));
 
-  if (!name) {
+  if (name.length < 2) {
     return NextResponse.json(
-      { error: "Informe o nome do serviço." },
+      { error: "Informe o nome do serviço (mínimo 2 caracteres)." },
       { status: 400 }
+    );
+  }
+
+  if (!Number.isFinite(rawPrice) || Math.round(rawPrice) <= 0) {
+    return NextResponse.json(
+      { error: "O preço do serviço deve ser maior que zero (ex: R$ 45,00)." },
+      { status: 400 }
+    );
+  }
+
+  if (!Number.isFinite(rawCost) || Math.round(rawCost) < 0) {
+    return NextResponse.json(
+      { error: "O custo do serviço não pode ser negativo." },
+      { status: 400 }
+    );
+  }
+
+  const duplicate = await prisma.service.findFirst({
+    where: {
+      barbershopId: session.barbershopId,
+      name: { equals: name, mode: "insensitive" },
+    },
+    select: { id: true },
+  });
+
+  if (duplicate) {
+    return NextResponse.json(
+      { error: "Já existe um serviço cadastrado com esse nome." },
+      { status: 409 }
     );
   }
 
@@ -48,8 +77,8 @@ export async function POST(req: NextRequest) {
       barbershopId: session.barbershopId,
       name,
       description,
-      priceCents,
-      costCents,
+      priceCents: Math.round(rawPrice),
+      costCents: Math.round(rawCost),
       durationMin,
       active: true,
       sortOrder: count + 1,

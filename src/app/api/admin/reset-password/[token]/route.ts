@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { validatePassword } from "@/lib/validation";
 
 export async function GET(
   _req: NextRequest,
@@ -35,11 +36,9 @@ export async function POST(
     const body = await req.json();
     const newPassword = String(body.newPassword || "");
 
-    if (newPassword.length < 6) {
-      return NextResponse.json(
-        { error: "A nova senha deve ter pelo menos 6 caracteres." },
-        { status: 400 }
-      );
+    const pwdError = validatePassword(newPassword);
+    if (pwdError) {
+      return NextResponse.json({ error: pwdError }, { status: 400 });
     }
 
     const record = await prisma.passwordResetToken.findUnique({
