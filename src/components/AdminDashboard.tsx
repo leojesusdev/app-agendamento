@@ -32,6 +32,7 @@ import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
 import SupportTab from "@/components/SupportTab";
 import ThemeToggle from "@/components/ThemeToggle";
+import EvolutionConnectCard from "@/components/EvolutionConnectCard";
 import {
   validateBarberSchedule,
   validatePassword,
@@ -2718,52 +2719,66 @@ export default function AdminDashboard() {
               </div>
 
               {config.whatsappProvider === "evolution" && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">
-                      URL da Evolution API
-                    </label>
-                    <input
-                      type="url"
-                      placeholder="https://evo.seudominio.com"
-                      value={config.whatsappApiUrl || ""}
-                      onChange={(e) =>
-                        setConfig({ ...config, whatsappApiUrl: e.target.value })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">
-                      API Key (Token)
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="Sua API Key"
-                      value={config.whatsappApiKey || ""}
-                      onChange={(e) =>
-                        setConfig({ ...config, whatsappApiKey: e.target.value })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">
-                      Nome da Instância
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={config.slug || "minha-barbearia"}
-                      value={config.whatsappInstance || ""}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          whatsappInstance: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                    />
-                  </div>
+                <div className="space-y-4">
+                  <EvolutionConnectCard
+                    apiUrl={config.whatsappApiUrl}
+                    apiKey={config.whatsappApiKey}
+                    instanceName={config.whatsappInstance}
+                    slug={config.slug}
+                  />
+
+                  <details className="rounded-lg border border-zinc-800 p-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-zinc-400">
+                      Configuração avançada (opcional — usar servidor Evolution próprio)
+                    </summary>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">
+                          URL da Evolution API
+                        </label>
+                        <input
+                          type="url"
+                          placeholder="https://evo.seudominio.com"
+                          value={config.whatsappApiUrl || ""}
+                          onChange={(e) =>
+                            setConfig({ ...config, whatsappApiUrl: e.target.value })
+                          }
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">
+                          API Key (Token)
+                        </label>
+                        <input
+                          type="password"
+                          placeholder="Sua API Key"
+                          value={config.whatsappApiKey || ""}
+                          onChange={(e) =>
+                            setConfig({ ...config, whatsappApiKey: e.target.value })
+                          }
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">
+                          Nome da Instância
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={config.slug || "minha-barbearia"}
+                          value={config.whatsappInstance || ""}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              whatsappInstance: e.target.value,
+                            })
+                          }
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </details>
                 </div>
               )}
 
