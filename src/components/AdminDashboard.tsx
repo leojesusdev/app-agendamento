@@ -27,6 +27,8 @@ import {
   CreditCard,
   Headphones,
   AlertTriangle,
+  Sun,
+  Moon,
 } from "lucide-react";
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
@@ -190,6 +192,30 @@ export default function AdminDashboard() {
   } | null>(null);
   const [confirmCancelApptId, setConfirmCancelApptId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [adminTheme, setAdminTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("agendabarber_theme");
+      if (saved === "light" || saved === "dark") {
+        setAdminTheme(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleAdminTheme() {
+    setAdminTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem("agendabarber_theme", next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   // Data
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -889,21 +915,68 @@ export default function AdminDashboard() {
     return { confirmed, completed, canceled, revenueCents };
   }, [appointments]);
 
+  useEffect(() => {
+    const tabLabels: Record<string, string> = {
+      dashboard: "Dashboard",
+      agenda: "Agenda",
+      services: "Serviços",
+      barbers: "Barbeiros",
+      config: "Configurações",
+      whatsapp: "WhatsApp",
+      subscription: "Assinatura",
+      support: "Suporte",
+    };
+    const shop = config?.name || "AgendaBarber";
+    document.title = user
+      ? `${tabLabels[tab] || "Painel"} — ${shop}`
+      : `Entrar — ${shop}`;
+  }, [config?.name, tab, user]);
+
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-[#121212] flex items-center justify-center">
+      <div
+        className={`min-h-screen bg-[var(--md-bg)] flex flex-col items-center justify-center gap-3 ${
+          adminTheme === "light" ? "admin-light" : ""
+        }`}
+      >
         <div className="w-8 h-8 rounded-full border-2 border-[#D97706] border-t-transparent animate-spin" />
+        <p className="text-sm text-[var(--md-on-surface-variant)]">
+          Carregando painel...
+        </p>
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#121212] text-[#F4F4F5] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-[#27272A] border border-zinc-800 rounded-2xl p-7 shadow-2xl">
+      <div
+        className={`min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] flex items-center justify-center p-4 ${
+          adminTheme === "light" ? "admin-light" : ""
+        }`}
+      >
+        <div className="max-w-md w-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-[12px] p-7 shadow-2xl">
+          <div className="flex justify-end mb-2">
+            <button
+              type="button"
+              onClick={toggleAdminTheme}
+              aria-label={
+                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+              }
+              title={
+                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+              }
+              className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container-high)] flex items-center justify-center text-[var(--md-on-surface)] transition"
+            >
+              {adminTheme === "dark" ? (
+                <Sun className="w-4 h-4 text-[var(--md-primary)]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--md-primary)]" />
+              )}
+            </button>
+          </div>
           <div className="flex flex-col items-center text-center mb-6">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center mb-3 shadow-lg shadow-[#D97706]/25">
-              <Flame className="w-7 h-7 text-white" />
+            <div className="w-14 h-14 rounded-[10px] bg-[var(--md-primary-container)] border border-[#D97706]/40 flex items-center justify-center mb-3 shadow-lg">
+              <Flame className="w-7 h-7 text-[var(--md-primary)]" />
             </div>
             <h1 className="font-serif text-2xl font-bold">
               {needsSetup
@@ -912,7 +985,7 @@ export default function AdminDashboard() {
                 ? "Recuperar Senha"
                 : "Painel Administrativo"}
             </h1>
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="text-xs text-[var(--md-on-surface-variant)] mt-1">
               {needsSetup
                 ? "Cadastre seu e-mail e senha de administrador para começar"
                 : authMode === "forgot"
@@ -1107,31 +1180,54 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#121212] text-[#F4F4F5]">
+    <div
+      className={`min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] transition-colors ${
+        adminTheme === "light" ? "admin-light" : ""
+      }`}
+    >
       {/* Header */}
-      <header className="border-b border-zinc-800 bg-[#18181B] sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <header className="border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)] sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             {config?.logoUrl ? (
               <img
                 src={config.logoUrl}
                 alt={config.name}
-                className="w-9 h-9 rounded-xl object-cover border border-zinc-700"
+                className="w-10 h-10 rounded-lg object-cover border border-[var(--md-outline)] shrink-0"
               />
             ) : (
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center">
-                <Flame className="w-5 h-5 text-white" />
+              <div className="w-10 h-10 rounded-lg bg-[var(--md-primary-container)] border border-[#D97706]/40 flex items-center justify-center shrink-0">
+                <Flame className="w-5 h-5 text-[var(--md-primary)]" />
               </div>
             )}
-            <div>
-              <h1 className="font-serif font-bold text-base sm:text-lg leading-tight">
-                {config?.name || "AgendaBarber"} • Admin
+            <div className="min-w-0">
+              <h1 className="font-serif font-bold text-base sm:text-lg leading-tight truncate">
+                {config?.name || "AgendaBarber"}
               </h1>
-              <p className="text-[11px] text-zinc-400">{user.email}</p>
+              <p className="text-xs text-[var(--md-on-surface-variant)] truncate">
+                {user.email}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleAdminTheme}
+              aria-label={
+                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+              }
+              title={
+                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+              }
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] border border-[var(--md-outline-variant)] flex items-center justify-center transition"
+            >
+              {adminTheme === "dark" ? (
+                <Sun className="w-4 h-4 text-[var(--md-primary)]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--md-primary)]" />
+              )}
+            </button>
             {config?.slug && (
               <button
                 type="button"
@@ -1142,7 +1238,7 @@ export default function AdminDashboard() {
                   navigator.clipboard?.writeText(url);
                   showToast("Link da barbearia copiado!");
                 }}
-                className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-amber-300 border border-amber-500/30 transition"
+                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] text-xs font-semibold text-[var(--md-primary)] border border-[var(--md-outline-variant)] transition"
                 title="Copiar link público de agendamento"
               >
                 Copiar Link
@@ -1150,7 +1246,7 @@ export default function AdminDashboard() {
             )}
             <Link
               href={config?.slug ? `/b/${config.slug}` : "/"}
-              className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition"
+              className="min-h-[44px] inline-flex items-center justify-center px-3 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] text-xs font-semibold text-[var(--md-on-surface)] border border-[var(--md-outline-variant)] transition"
             >
               Ver Site
             </Link>
@@ -1160,14 +1256,15 @@ export default function AdminDashboard() {
                   ? `/simulador?slug=${encodeURIComponent(config.slug)}`
                   : "/simulador"
               }
-              className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-xs text-emerald-300 border border-emerald-500/30 transition"
+              className="hidden md:inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg bg-[var(--md-success-container)] hover:opacity-90 text-xs font-semibold text-[var(--md-success)] border border-emerald-500/30 transition"
             >
               Simulador WA
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 rounded-lg bg-[#27272A] hover:bg-red-950/60 text-zinc-300 hover:text-red-300 border border-zinc-700 transition"
+              aria-label="Sair do painel"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[var(--md-surface-container)] hover:bg-red-950/60 text-[var(--md-on-surface)] hover:text-red-400 border border-[var(--md-outline-variant)] flex items-center justify-center transition"
               title="Sair"
             >
               <LogOut className="w-4 h-4" />
@@ -1175,15 +1272,18 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Nav tabs */}
-        <div className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
+        {/* M3 Main Navigation */}
+        <nav
+          aria-label="Menu principal do painel"
+          className="max-w-6xl mx-auto px-4 flex gap-1.5 overflow-x-auto pb-2.5"
+        >
           {[
             { id: "dashboard", label: "Dashboard", icon: BarChart3, alwaysAllowed: false },
             { id: "agenda", label: "Agenda", icon: Calendar, alwaysAllowed: false },
             { id: "services", label: "Serviços", icon: Scissors, alwaysAllowed: false },
-            { id: "barbers", label: "Barbeiros & Bloqueios", icon: Users, alwaysAllowed: false },
+            { id: "barbers", label: "Barbeiros", icon: Users, alwaysAllowed: false },
             { id: "config", label: "Configurações", icon: Settings, alwaysAllowed: false },
-            { id: "whatsapp", label: "WhatsApp Logs", icon: MessageCircle, alwaysAllowed: false },
+            { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, alwaysAllowed: false },
             { id: "subscription", label: "Assinatura", icon: CreditCard, alwaysAllowed: true },
             { id: "support", label: "Suporte", icon: Headphones, alwaysAllowed: true },
           ].map((item) => {
@@ -1195,22 +1295,23 @@ export default function AdminDashboard() {
                 key={item.id}
                 type="button"
                 disabled={isLocked}
+                aria-current={active ? "page" : undefined}
                 onClick={() => !isLocked && setTab(item.id as typeof tab)}
                 title={
                   isLocked
                     ? "Bloqueado por pendência na assinatura — regularize na aba Assinatura"
                     : undefined
                 }
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 shrink-0 transition ${
+                className={`min-h-[48px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 shrink-0 border transition ${
                   isLocked
-                    ? "text-zinc-600 cursor-not-allowed opacity-50"
+                    ? "border-transparent text-zinc-500 cursor-not-allowed opacity-50"
                     : active
-                    ? "bg-[#D97706] text-white"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-[#27272A]"
+                    ? "bg-[var(--md-primary-container)] border-[#D97706] text-[var(--md-primary)]"
+                    : "border-transparent text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container-high)]"
                 }`}
               >
                 {isLocked ? (
-                  <Lock className="w-3.5 h-3.5" />
+                  <Lock className="w-4 h-4" />
                 ) : (
                   <Icon className="w-4 h-4" />
                 )}
@@ -1218,7 +1319,7 @@ export default function AdminDashboard() {
               </button>
             );
           })}
-        </div>
+        </nav>
       </header>
 
       {/* Trial 14-Day Banner */}

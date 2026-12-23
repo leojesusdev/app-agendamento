@@ -109,6 +109,7 @@ export default function SuperAdminPage() {
   }, []);
 
   useEffect(() => {
+    document.title = "Super Admin — AgendaBarber";
     loadOverview();
   }, [loadOverview]);
 
@@ -265,26 +266,44 @@ export default function SuperAdminPage() {
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="E-mail do Super Admin"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
-            />
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Senha"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
-            />
+            <div>
+              <label
+                htmlFor="super-email"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400"
+              >
+                E-mail do Super Admin
+              </label>
+              <input
+                id="super-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="superadmin@agendabarber.com.br"
+                className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="super-password"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400"
+              >
+                Senha
+              </label>
+              <input
+                id="super-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Sua senha"
+                className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </div>
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-zinc-950 transition hover:bg-amber-400 disabled:opacity-60"
+              className="w-full min-h-[48px] rounded-lg bg-[#D97706] py-3 text-sm font-bold text-[#1A1308] transition hover:bg-[#F59E0B] disabled:opacity-60"
             >
               {loginLoading ? "Entrando..." : "Entrar no Super Admin"}
             </button>
@@ -362,21 +381,21 @@ export default function SuperAdminPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               { label: "Barbearias", value: data.metrics.totalBarbershops },
-              { label: "Em Trial (14d)", value: data.metrics.totalTrial },
+              { label: "Em Teste (14d)", value: data.metrics.totalTrial },
               { label: "Ativas (Pagas)", value: data.metrics.totalActive },
               { label: "Bloqueadas", value: data.metrics.totalBlocked },
               {
-                label: "MRR Estimado",
+                label: "Receita Mensal",
                 value: formatBRL(data.metrics.estimatedMrrCents),
               },
               { label: "Chamados Abertos", value: data.metrics.openTickets },
             ].map((m) => (
               <div
                 key={m.label}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+                className="rounded-[10px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-4"
               >
-                <p className="text-xs text-zinc-400">{m.label}</p>
-                <p className="mt-1 text-xl font-bold text-white">{m.value}</p>
+                <p className="text-xs text-[var(--md-on-surface-variant)]">{m.label}</p>
+                <p className="mt-1 text-xl font-bold text-[var(--md-on-surface)]">{m.value}</p>
               </div>
             ))}
           </div>
@@ -431,7 +450,7 @@ export default function SuperAdminPage() {
                         {b.slug}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${
                           b.subscription?.status === "ACTIVE"
                             ? "bg-emerald-500/15 text-emerald-300"
                             : b.subscription?.status === "TRIAL"
@@ -441,11 +460,19 @@ export default function SuperAdminPage() {
                             : "bg-red-500/15 text-red-300"
                         }`}
                       >
-                        {b.subscription?.status || "SEM PLANO"}
+                        {b.subscription?.status === "ACTIVE"
+                          ? "Ativa"
+                          : b.subscription?.status === "TRIAL"
+                          ? "Teste Grátis"
+                          : b.subscription?.status === "GRACE_PERIOD"
+                          ? "Carência"
+                          : b.subscription?.status === "BLOCKED"
+                          ? "Bloqueada"
+                          : "Sem Plano"}
                       </span>
                       {!b.active && (
-                        <span className="rounded-full bg-red-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-red-300">
-                          DESATIVADA
+                        <span className="rounded-md bg-red-500/20 px-2.5 py-0.5 text-xs font-semibold text-red-300">
+                          Desativada
                         </span>
                       )}
                     </div>

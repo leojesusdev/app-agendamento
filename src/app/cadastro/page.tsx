@@ -31,6 +31,10 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
+  if (typeof document !== "undefined") {
+    document.title = "Criar Conta — AgendaBarber";
+  }
+
   const slug = useMemo(
     () => slugifyBarbershopName(barbershopName),
     [barbershopName]

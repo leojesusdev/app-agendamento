@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Calendar,
@@ -8,176 +9,205 @@ import {
   ShieldCheck,
   TrendingUp,
   Sparkles,
+  ArrowRight,
 } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "AgendaBarber — Sistema de Agendamento para Barbearias",
+  description:
+    "Plataforma de agendamento online, gestão financeira e WhatsApp individual para barbearias. Teste grátis por 14 dias.",
+};
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)]">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30">
+      <header className="sticky top-0 z-30 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
+          <Link href="/" className="flex items-center gap-2.5 min-h-[48px]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--md-primary-container)] text-[var(--md-primary)] border border-[#D97706]/40">
               <Scissors className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-lg font-bold tracking-tight text-white">
+              <span className="font-serif text-xl font-bold tracking-tight text-[var(--md-on-surface)]">
                 AgendaBarber
               </span>
-              <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-400">
-                SaaS
+              <span className="ml-2 hidden sm:inline-block rounded-md bg-[var(--md-surface-container-high)] px-2 py-0.5 text-xs font-semibold text-[var(--md-on-surface-variant)]">
+                Plataforma
               </span>
             </div>
-          </div>
+          </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex items-center gap-2">
             <Link
               href="/b/navalha-e-brasa"
-              className="hidden rounded-lg px-3 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white sm:inline-block"
+              className="hidden md:inline-flex items-center justify-center min-h-[48px] rounded-lg px-4 text-sm font-medium text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
             >
-              Ver Demo
+              Ver demonstração
             </Link>
             <Link
               href="/admin"
-              className="rounded-lg border border-zinc-800 px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-900"
+              className="inline-flex items-center justify-center min-h-[48px] rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-4 text-sm font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
             >
               Entrar
             </Link>
             <Link
               href="/cadastro"
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
+              className="inline-flex items-center justify-center min-h-[48px] rounded-lg bg-[#D97706] px-4 text-sm font-bold text-[#1A1308] transition hover:bg-[#F59E0B]"
             >
-              Testar 14 dias grátis
+              Testar grátis
             </Link>
           </nav>
         </div>
       </header>
 
       {/* Hero */}
-      <section className="mx-auto max-w-6xl px-4 pb-16 pt-16 sm:pt-24">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-semibold text-amber-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            14 dias grátis — sem cartão de crédito para começar
-          </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl md:text-6xl">
-            Sua barbearia com{" "}
-            <span className="text-amber-400">agendamento online</span> e
-            WhatsApp próprio
-          </h1>
-          <p className="mt-6 text-base text-zinc-400 sm:text-lg">
-            Crie a conta da sua barbearia em menos de 1 minuto, ganhe seu
-            subdomínio exclusivo, controle agendamentos, barbeiros, comissões e
-            lucro líquido em um só lugar.
-          </p>
+      <main>
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:pt-20">
+          <div className="mx-auto max-w-3xl text-center">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--md-on-surface)]">
+              <Sparkles className="h-4 w-4 text-[var(--md-primary)] shrink-0" />
+              <span>14 dias grátis — sem cartão de crédito para começar</span>
+            </div>
 
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              href="/cadastro"
-              className="w-full rounded-xl bg-amber-500 px-7 py-3.5 text-center text-base font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-400 sm:w-auto"
-            >
-              Criar minha barbearia grátis
-            </Link>
-            <Link
-              href="/b/navalha-e-brasa"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-900/70 px-7 py-3.5 text-center text-base font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-900 sm:w-auto"
-            >
-              Testar barbearia de exemplo
-            </Link>
-          </div>
-        </div>
+            <h1 className="font-serif text-4xl font-bold leading-tight tracking-tight text-[var(--md-on-surface)] sm:text-5xl md:text-6xl">
+              Sua barbearia com{" "}
+              <span className="text-[var(--md-primary)]">agendamento online</span>{" "}
+              e WhatsApp próprio
+            </h1>
 
-        {/* Features */}
-        <div className="mt-20 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: Globe,
-              title: "Subdomínio Exclusivo",
-              desc: "Cada barbearia ganha seu endereço único (suabarbearia.seudominio.com) pronto para divulgar na bio.",
-            },
-            {
-              icon: MessageCircle,
-              title: "WhatsApp Individual",
-              desc: "Confirmação, reagendamento e cancelamento automático usando o número de WhatsApp da própria barbearia.",
-            },
-            {
-              icon: Calendar,
-              title: "Agenda Inteligente 24h",
-              desc: "Horários por barbeiro, pausas, bloqueios de agenda e link de autoatendimento para o cliente.",
-            },
-            {
-              icon: TrendingUp,
-              title: "Dashboard Financeiro",
-              desc: "Acompanhe faturamento bruto, custos, comissões por barbeiro e lucro líquido em tempo real.",
-            },
-          ].map((f) => (
-            <div
-              key={f.title}
-              className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6"
-            >
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
-                <f.icon className="h-5 w-5" />
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[var(--md-on-surface-variant)] sm:text-lg">
+              Crie a conta da sua barbearia em menos de 1 minuto, ganhe seu
+              endereço exclusivo e gerencie agenda, barbeiros, comissões e lucro
+              líquido em um painel profissional.
+            </p>
+
+            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+              <Link
+                href="/cadastro"
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-lg bg-[#D97706] px-7 text-base font-bold text-[#1A1308] shadow-lg shadow-[#D97706]/15 transition hover:bg-[#F59E0B]"
+              >
+                Criar minha barbearia grátis
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/b/navalha-e-brasa"
+                className="inline-flex min-h-[52px] items-center justify-center rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-7 text-base font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
+              >
+                Ver barbearia de exemplo
+              </Link>
+            </div>
+          </div>
+
+          {/* Features — Layered M3 Surface Cards */}
+          <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: Globe,
+                title: "Endereço Exclusivo",
+                desc: "Cada barbearia ganha seu próprio subdomínio e página vitrine pronta para colocar na bio do Instagram.",
+              },
+              {
+                icon: MessageCircle,
+                title: "WhatsApp Individual",
+                desc: "Confirmações, reagendamentos e cancelamentos automáticos usando o WhatsApp da própria barbearia.",
+              },
+              {
+                icon: Calendar,
+                title: "Agenda Inteligente 24h",
+                desc: "Turnos por barbeiro, pausas, bloqueios pontuais e link de autoatendimento para o cliente.",
+              },
+              {
+                icon: TrendingUp,
+                title: "Painel Financeiro",
+                desc: "Acompanhe faturamento bruto, custos, comissões por barbeiro e lucro líquido em tempo real.",
+              },
+            ].map((f) => (
+              <div
+                key={f.title}
+                className="rounded-[10px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-6 transition hover:border-[var(--md-outline)]"
+              >
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] border border-[var(--md-outline-variant)]">
+                  <f.icon className="h-5 w-5" />
+                </div>
+                <h2 className="font-serif text-lg font-bold text-[var(--md-on-surface)]">
+                  {f.title}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--md-on-surface-variant)]">
+                  {f.desc}
+                </p>
               </div>
-              <h3 className="text-base font-bold text-white">{f.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                {f.desc}
+            ))}
+          </div>
+
+          {/* Pricing Card */}
+          <div className="mx-auto mt-16 max-w-lg rounded-[12px] border border-[var(--md-outline)] bg-[var(--md-surface-container)] p-7 sm:p-8 shadow-2xl">
+            <div className="text-center">
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--md-on-surface-variant)]">
+                Plano Único Completo
+              </p>
+              <div className="mt-4 flex items-baseline justify-center gap-1.5">
+                <span className="text-lg font-semibold text-[var(--md-primary)]">
+                  R$
+                </span>
+                <span className="font-serif text-5xl font-bold text-[var(--md-primary)]">
+                  49,99
+                </span>
+                <span className="text-sm text-[var(--md-on-surface-variant)]">
+                  /mês
+                </span>
+              </div>
+              <p className="mt-3 text-sm text-[var(--md-on-surface-variant)]">
+                Teste grátis por{" "}
+                <strong className="text-[var(--md-on-surface)]">14 dias</strong>.
+                Pague com PIX ou Cartão somente após o teste.
               </p>
             </div>
-          ))}
-        </div>
 
-        {/* Pricing */}
-        <div className="mx-auto mt-20 max-w-lg rounded-3xl border border-amber-500/30 bg-gradient-to-b from-zinc-900 to-zinc-950 p-8 text-center shadow-2xl">
-          <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-            Plano Único Completo
-          </p>
-          <div className="mt-4 flex items-baseline justify-center gap-1">
-            <span className="text-lg text-zinc-400">R$</span>
-            <span className="text-5xl font-extrabold text-white">49,99</span>
-            <span className="text-sm text-zinc-400">/mês</span>
+            <ul className="mt-6 space-y-3 border-t border-[var(--md-outline-variant)] pt-6 text-sm text-[var(--md-on-surface)]">
+              {[
+                "Barbeiros e agendamentos ilimitados",
+                "Subdomínio exclusivo da sua barbearia",
+                "Integração com WhatsApp próprio (Evolution API ou Meta)",
+                "Dashboard completo de faturamento, comissões e lucro",
+                "Suporte direto pelo chat no painel administrativo",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--md-success)]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              href="/cadastro"
+              className="mt-8 flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#D97706] text-base font-bold text-[#1A1308] transition hover:bg-[#F59E0B]"
+            >
+              Começar meus 14 dias grátis
+            </Link>
           </div>
-          <p className="mt-2 text-sm text-zinc-400">
-            Teste grátis por <strong className="text-white">14 dias</strong>.
-            Pague com PIX ou Cartão via Mercado Pago somente após o teste.
-          </p>
-
-          <ul className="mt-6 space-y-2.5 text-left text-sm text-zinc-300">
-            {[
-              "Barbeiros e agendamentos ilimitados",
-              "Subdomínio exclusivo da sua barbearia",
-              "Integração com WhatsApp próprio (Evolution API / Meta)",
-              "Dashboard completo de faturamento, comissões e lucro",
-              "Suporte direto pelo painel administrativo",
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-
-          <Link
-            href="/cadastro"
-            className="mt-8 block w-full rounded-xl bg-amber-500 py-3.5 text-center text-base font-bold text-zinc-950 transition hover:bg-amber-400"
-          >
-            Começar meus 14 dias grátis
-          </Link>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* Footer */}
-      <footer className="border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 sm:flex-row">
-          <p>© {new Date().getFullYear()} AgendaBarber — Plataforma SaaS para Barbearias</p>
-          <div className="flex items-center gap-4">
-            <Link href="/admin" className="hover:text-zinc-300">
+      <footer className="border-t border-[var(--md-outline-variant)] bg-[var(--md-surface)] py-6 text-sm text-[var(--md-on-surface-variant)]">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row">
+          <p>
+            © {new Date().getFullYear()} AgendaBarber — Plataforma para
+            Barbearias
+          </p>
+          <div className="flex items-center gap-5">
+            <Link
+              href="/admin"
+              className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
+            >
               Painel da Barbearia
             </Link>
             <Link
               href="/super-admin"
-              className="inline-flex items-center gap-1 hover:text-zinc-300"
+              className="inline-flex min-h-[48px] items-center gap-1.5 hover:text-[var(--md-on-surface)]"
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <ShieldCheck className="h-4 w-4" />
               Super Admin
             </Link>
           </div>

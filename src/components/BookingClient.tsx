@@ -148,6 +148,42 @@ function buildNextDays(count: number, openingHours?: Record<string, OpeningDay>)
   return days;
 }
 
+function parseHHMM(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function formatHHMM(mins: number): string {
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+
+function buildShiftSlots(
+  barber: Barber | null | undefined,
+  config: BarbershopConfig | null,
+  dateStr: string,
+  availableSlots: string[]
+): string[] {
+  if (!barber || !config) return availableSlots;
+  const step = Math.max(15, config.slotDurationMin || 30);
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dow = y && m && d ? new Date(y, m - 1, d).getDay() : -1;
+  const openDay = dow >= 0 ? config.openingHours?.[String(dow)] : undefined;
+  const startMin = Math.max(
+    parseHHMM(barber.workStart || "09:00"),
+    openDay?.open ? parseHHMM(openDay.open) : 0
+  );
+  const endMin = Math.min(
+    parseHHMM(barber.workEnd || "19:00"),
+    openDay?.close ? parseHHMM(openDay.close) : 24 * 60
+  );
+
+  const set = new Set<string>(availableSlots);
+  for (let cur = startMin; cur + step <= endMin; cur += step) {
+    set.add(formatHHMM(cur));
+  }
+  return Array.from(set).sort();
+}
+
 export default function BookingClient({ slug }: { slug?: string } = {}) {
   const searchParams = useSearchParams();
   const bookingToken = searchParams.get("t") || "";
@@ -417,73 +453,86 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
   }
 
   const stepsMeta = [
-    { num: 1 as const, label: "Serviços" },
+    { num: 1 as const, label: "Serviço" },
     { num: 2 as const, label: "Barbeiro" },
     { num: 3 as const, label: "Horário" },
     { num: 4 as const, label: "Confirmar" },
   ];
 
   return (
-    <div className="min-h-screen bg-[#121212] text-[#F4F4F5] pb-32">
-      {/* Header */}
-      <header className="border-b border-zinc-800/80 bg-[#121212]/95 sticky top-0 z-30 backdrop-blur">
-        <div className="max-w-2xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {config?.logoUrl ? (
-                <img
-                  src={config.logoUrl}
-                  alt={config.name}
-                  className="w-11 h-11 rounded-xl object-cover border border-[#D97706]/50 shadow-lg shrink-0"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center shadow-lg shadow-[#D97706]/20 shrink-0">
-                  <Flame className="w-6 h-6 text-white" />
-                </div>
-              )}
-              <div>
-                <h1 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#F4F4F5]">
-                  {config?.name || "Barbearia"}
-                </h1>
-                <p className="text-xs text-[#D97706] italic">
-                  {config?.slogan || "Tradição no fio, precisão no corte."}
-                </p>
-              </div>
-            </div>
+    <div className="min-h-screen barber-grain-surface text-[var(--md-on-surface)] pb-32">
+      {/* Subtle barbershop brand accent hairline (3px) */}
+      <div className="h-[3px] w-full barber-pole-accent" aria-hidden="true" />
 
-            <div className="flex items-center gap-2">
-              <Link
-                href={
-                  config?.slug || slug
-                    ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
-                    : "/simulador"
-                }
-                title="Simulador WhatsApp"
-                className="px-2.5 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-emerald-400 border border-zinc-700 flex items-center gap-1.5 transition"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">WhatsApp</span>
-              </Link>
-              <Link
-                href="/admin"
-                title="Painel Administrativo"
-                className="px-2.5 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-zinc-300 border border-zinc-700 flex items-center gap-1.5 transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#D97706]" />
-                <span className="hidden sm:inline">Admin</span>
-              </Link>
+      {/* Storefront Hero with real barbershop photography */}
+      <header className="relative overflow-hidden border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)]">
+        <div className="absolute inset-0">
+          <img
+            src="/images/barbershop-hero.jpg"
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover object-center opacity-40"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#161412] via-[#161412]/80 to-[#161412]/55" />
+        </div>
+
+        <div className="relative max-w-2xl mx-auto px-4 pt-4 pb-6">
+          <div className="flex items-center justify-end gap-2 mb-5">
+            <Link
+              href={
+                config?.slug || slug
+                  ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
+                  : "/simulador"
+              }
+              title="Simulador WhatsApp"
+              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[var(--md-outline)] backdrop-blur flex items-center gap-1.5 transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </Link>
+            <Link
+              href="/admin"
+              title="Painel Administrativo"
+              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[var(--md-on-surface)] border border-[var(--md-outline)] backdrop-blur flex items-center gap-1.5 transition"
+            >
+              <ShieldCheck className="w-4 h-4 text-[var(--md-primary)]" />
+              <span>Painel</span>
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {config?.logoUrl ? (
+              <img
+                src={config.logoUrl}
+                alt={config.name}
+                className="w-16 h-16 rounded-[10px] object-cover border-2 border-[#D97706]/60 shadow-xl shrink-0"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-[10px] bg-[var(--md-surface-container)] border border-[#D97706]/50 flex items-center justify-center shadow-xl shrink-0">
+                <Flame className="w-7 h-7 text-[var(--md-primary)]" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#F5F2ED] leading-tight">
+                {config?.name || "Barbearia"}
+              </h1>
+              <p className="text-sm text-[#F59E0B] mt-0.5 font-medium">
+                {config?.slogan || "Agende seu horário online."}
+              </p>
             </div>
           </div>
 
           {config && (
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
-              <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#D97706]" />
-                {config.address}
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-[#D97706]" />
-                Ter–Sex 09h–20h • Sáb 08h–18h
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#D6CFC6]">
+              {config.address && (
+                <span className="flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
+                  <span>{config.address}</span>
+                </span>
+              )}
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
+                <span>Ter–Sex 09h–20h • Sáb 08h–18h</span>
               </span>
             </div>
           )}
@@ -493,21 +542,21 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
       <main className="max-w-2xl mx-auto px-4 pt-5">
         {/* WhatsApp session banner */}
         {waSession?.verified ? (
-          <div className="mb-5 px-4 py-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 text-sm">
-            <MessageCircle className="w-5 h-5 text-emerald-400 shrink-0" />
+          <div className="mb-5 px-4 py-3 rounded-[10px] bg-[var(--md-success-container)] border border-emerald-500/40 flex items-center gap-3 text-sm">
+            <MessageCircle className="w-5 h-5 text-[var(--md-success)] shrink-0" />
             <div>
-              <p className="text-emerald-200 font-medium">
+              <p className="text-[#ECFDF5] font-semibold">
                 WhatsApp conectado: {waSession.phoneDisplay}
               </p>
-              <p className="text-xs text-emerald-400/80">
-                Não precisa de login — ao finalizar, enviaremos a confirmação direto no seu WhatsApp.
+              <p className="text-xs text-[#A7F3D0]">
+                Ao finalizar, enviaremos a confirmação direto no seu WhatsApp.
               </p>
             </div>
           </div>
         ) : (
-          <div className="mb-5 px-4 py-3 rounded-xl bg-[#27272A]/70 border border-zinc-800 flex items-center justify-between gap-3 text-xs text-zinc-300">
+          <div className="mb-5 px-4 py-3 rounded-[10px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[var(--md-on-surface-variant)]">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-[#D97706] shrink-0" />
+              <Sparkles className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
               <span>
                 Quer testar o fluxo completo vindo da bio do Instagram pelo WhatsApp?
               </span>
@@ -518,15 +567,15 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                   ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
                   : "/simulador"
               }
-              className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/30 font-medium transition"
+              className="shrink-0 min-h-[44px] inline-flex items-center justify-center px-3.5 rounded-lg bg-[var(--md-success-container)] text-[#34D399] border border-emerald-500/40 hover:bg-emerald-600/30 font-semibold transition"
             >
               Abrir Simulador
             </Link>
           </div>
         )}
 
-        {/* Stepper */}
-        <div className="grid grid-cols-4 gap-2 mb-6">
+        {/* Numbered M3 Stepper */}
+        <nav aria-label="Etapas do agendamento" className="grid grid-cols-4 gap-2 mb-6">
           {stepsMeta.map((s) => {
             const isCurrent = step === s.num;
             const isDone = step > s.num;
@@ -544,35 +593,39 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 key={s.num}
                 type="button"
                 disabled={!canJump}
+                aria-current={isCurrent ? "step" : undefined}
                 onClick={() => canJump && setStep(s.num)}
-                className={`flex flex-col items-center gap-1 py-2 px-1 rounded-xl border text-xs transition ${
+                className={`min-h-[56px] flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[10px] border text-xs transition ${
                   isCurrent
-                    ? "bg-[#D97706]/15 border-[#D97706] text-[#F4F4F5] font-semibold"
+                    ? "bg-[var(--md-primary-container)] border-[#F59E0B] text-[var(--md-on-surface)] font-bold"
                     : isDone
-                    ? "bg-[#27272A] border-zinc-700 text-zinc-200 hover:border-[#D97706]/50"
-                    : "bg-[#1A1A1D] border-zinc-800/80 text-zinc-500 cursor-not-allowed"
+                    ? "bg-[var(--md-surface-container)] border-[var(--md-outline)] text-[var(--md-on-surface)] hover:border-[#D97706]"
+                    : "bg-[var(--md-surface)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-muted)] cursor-not-allowed"
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
                     isCurrent
-                      ? "bg-[#D97706] text-white"
+                      ? "bg-[#F59E0B] text-[#1A1308]"
                       : isDone
                       ? "bg-emerald-600 text-white"
-                      : "bg-zinc-800 text-zinc-400"
+                      : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]"
                   }`}
                 >
                   {isDone ? <Check className="w-3 h-3" /> : s.num}
                 </span>
-                <span>{s.label}</span>
+                <span className="truncate max-w-full">{s.label}</span>
               </button>
             );
           })}
-        </div>
+        </nav>
 
         {errorMsg && (
-          <div className="mb-5 p-3.5 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-sm flex items-start gap-2.5">
-            <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          <div
+            role="alert"
+            className="mb-5 p-4 rounded-[10px] bg-[var(--md-error-container)] border border-red-500/40 text-red-100 text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-5 h-5 text-[var(--md-error)] shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -580,15 +633,17 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         {/* STEP 1: SERVICES */}
         {step === 1 && (
           <section className="space-y-3">
-            <div className="flex items-end justify-between mb-1">
+            <div className="flex items-end justify-between gap-2 mb-1">
               <div>
-                <h2 className="font-serif text-xl font-bold">Escolha os serviços</h2>
-                <p className="text-xs text-zinc-400">
-                  Você pode combinar mais de um serviço (30 min por serviço).
+                <h2 className="font-serif text-2xl font-bold text-[var(--md-on-surface)]">
+                  1. Escolha os serviços
+                </h2>
+                <p className="text-sm text-[var(--md-on-surface-variant)]">
+                  Combine um ou mais serviços para o seu atendimento.
                 </p>
               </div>
               {selectedServiceIds.length > 0 && (
-                <span className="text-xs font-medium text-[#D97706]">
+                <span className="shrink-0 rounded-md bg-[var(--md-primary-container)] border border-[#F59E0B]/40 px-2.5 py-1 text-xs font-bold text-[var(--md-primary)]">
                   {selectedServiceIds.length} selecionado(s)
                 </span>
               )}
@@ -601,21 +656,28 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                   <button
                     key={service.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleService(service.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition flex items-start justify-between gap-4 ${
+                    className={`w-full min-h-[76px] text-left p-4 rounded-[10px] border transition flex items-start justify-between gap-4 ${
                       selected
-                        ? "bg-[#27272A] border-[#D97706] ring-1 ring-[#D97706]/50"
-                        : "bg-[#27272A]/60 border-zinc-800 hover:border-zinc-600"
+                        ? "bg-[var(--md-primary-container)] border-[#F59E0B] ring-1 ring-[#F59E0B]/50"
+                        : "bg-[var(--md-surface-container)] border-[var(--md-outline-variant)] hover:border-[var(--md-outline)]"
                     }`}
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Scissors className="w-4 h-4 text-[#D97706] shrink-0" />
-                        <h3 className="font-semibold text-[#F4F4F5] text-sm sm:text-base">
+                        {selected ? (
+                          <span className="w-5 h-5 rounded-full bg-[#F59E0B] text-[#1A1308] flex items-center justify-center shrink-0">
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        ) : (
+                          <Scissors className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
+                        )}
+                        <h3 className="font-semibold text-[var(--md-on-surface)] text-base">
                           {service.name}
                         </h3>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                      <p className="text-sm text-[var(--md-on-surface-variant)] mt-1 leading-relaxed">
                         {service.description}
                       </p>
                       <div className="flex items-center gap-3 mt-2.5">
@@ -766,43 +828,76 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
             {/* Slots grid */}
             <div>
-              <label className="text-xs uppercase tracking-wider text-zinc-400 font-semibold flex items-center gap-1.5 mb-2.5">
-                <Clock className="w-3.5 h-3.5 text-[#D97706]" />
-                Horários disponíveis
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <label className="text-xs uppercase tracking-wider text-[var(--md-on-surface-variant)] font-semibold flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[var(--md-primary)]" />
+                  Horários disponíveis
+                </label>
+                {/* Legenda clara dos estados */}
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--md-on-surface-variant)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm border border-[var(--md-outline)] bg-[var(--md-surface-container)]" />
+                    Disponível
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[var(--md-primary)] font-medium">
+                    <Check className="w-3.5 h-3.5" />
+                    Selecionado
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 opacity-60 line-through">
+                    Indisponível
+                  </span>
+                </div>
+              </div>
 
               {slotsLoading ? (
-                <div className="py-10 flex justify-center">
+                <div className="py-10 flex flex-col items-center justify-center gap-2">
                   <div className="w-7 h-7 rounded-full border-2 border-[#D97706] border-t-transparent animate-spin" />
+                  <span className="text-xs text-[var(--md-on-surface-variant)]">
+                    Buscando horários...
+                  </span>
                 </div>
               ) : closedReason ? (
-                <div className="p-5 rounded-2xl bg-[#27272A]/60 border border-zinc-800 text-center text-sm text-zinc-400">
+                <div className="p-5 rounded-[10px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-center text-sm text-[var(--md-on-surface-variant)]">
                   {closedReason}
                 </div>
               ) : availableSlots.length === 0 ? (
-                <div className="p-5 rounded-2xl bg-[#27272A]/60 border border-zinc-800 text-center text-sm text-zinc-400">
+                <div className="p-5 rounded-[10px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-center text-sm text-[var(--md-on-surface-variant)]">
                   Não há horários consecutivos livres para {totalDurationMin} min neste dia com{" "}
                   {selectedBarber?.name}. Tente outra data ou profissional.
                 </div>
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                  {availableSlots.map((slot) => {
-                    const isSelected = selectedTime === slot;
+                  {buildShiftSlots(
+                    selectedBarber,
+                    config,
+                    selectedDate,
+                    availableSlots
+                  ).map((slot) => {
+                    const isAvailable = availableSlots.includes(slot);
+                    const isSelected = isAvailable && selectedTime === slot;
                     return (
                       <button
                         key={slot}
                         type="button"
+                        disabled={!isAvailable}
+                        aria-pressed={isSelected}
                         onClick={() => {
+                          if (!isAvailable) return;
                           setSelectedTime(slot);
                           setStep(4);
                         }}
-                        className={`py-3 rounded-xl border text-sm font-semibold transition ${
+                        className={`min-h-[48px] px-2 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
                           isSelected
-                            ? "bg-[#D97706] border-[#D97706] text-white"
-                            : "bg-[#27272A] border-zinc-700/80 text-[#F4F4F5] hover:border-[#D97706]"
+                            ? "bg-[var(--md-primary-container)] border-[#F59E0B] text-[var(--md-on-surface)] ring-1 ring-[#F59E0B]/60"
+                            : isAvailable
+                            ? "bg-[var(--md-surface-container)] border-[var(--md-outline-variant)] text-[var(--md-on-surface)] hover:border-[#D97706]"
+                            : "bg-[var(--md-surface)] border-[var(--md-outline-variant)]/50 text-[var(--md-on-surface-muted)] opacity-45 line-through cursor-not-allowed"
                         }`}
                       >
-                        {slot}
+                        {isSelected && (
+                          <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
+                        )}
+                        <span>{slot}</span>
                       </button>
                     );
                   })}
@@ -816,84 +911,111 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         {step === 4 && (
           <section>
             <div className="mb-4">
-              <h2 className="font-serif text-xl font-bold">Finalizar Agendamento</h2>
-              <p className="text-xs text-zinc-400">
-                Confira os dados abaixo e informe seu nome para confirmar.
+              <h2 className="font-serif text-2xl font-bold text-[var(--md-on-surface)]">
+                4. Finalizar Agendamento
+              </h2>
+              <p className="text-sm text-[var(--md-on-surface-variant)]">
+                Confira o resumo abaixo e informe seu nome para confirmar.
               </p>
             </div>
 
-            <div className="bg-[#27272A] border border-zinc-700/80 rounded-2xl p-4 mb-5 space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-zinc-400">Profissional</span>
-                <span className="font-semibold">{selectedBarber?.name}</span>
+            <div className="bg-[var(--md-surface-container)] border border-[var(--md-outline)] rounded-[10px] p-4 sm:p-5 mb-5 space-y-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-[var(--md-on-surface-variant)]">Barbeiro</span>
+                <span className="font-semibold text-right text-[var(--md-on-surface)]">
+                  {selectedBarber?.name}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-400">Data e Horário</span>
-                <span className="font-semibold text-[#D97706]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[var(--md-on-surface-variant)]">Data e Horário</span>
+                <span className="font-semibold text-right text-[var(--md-primary)]">
                   {formatDateReadable(selectedDate)} às {selectedTime}
                 </span>
               </div>
-              <div className="border-t border-zinc-700/70 pt-3 space-y-1.5">
+              {config?.address && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-[var(--md-on-surface-variant)] shrink-0">Endereço</span>
+                  <span className="font-medium text-right text-[var(--md-on-surface)]">
+                    {config.address}
+                  </span>
+                </div>
+              )}
+              <div className="border-t border-[var(--md-outline-variant)] pt-3 space-y-2">
                 {selectedServices.map((s) => (
-                  <div key={s.id} className="flex justify-between text-xs sm:text-sm">
-                    <span className="text-zinc-200">
-                      • {s.name} ({s.durationMin} min)
+                  <div key={s.id} className="flex justify-between gap-2 text-sm">
+                    <span className="text-[var(--md-on-surface)]">
+                      • {s.name}{" "}
+                      <span className="text-xs text-[var(--md-on-surface-variant)]">
+                        ({s.durationMin} min)
+                      </span>
                     </span>
-                    <span className="text-zinc-300">{formatPrice(s.priceCents)}</span>
+                    <span className="font-semibold text-[var(--md-primary)] shrink-0">
+                      {formatPrice(s.priceCents)}
+                    </span>
                   </div>
                 ))}
-                <div className="flex justify-between font-bold text-base pt-2 border-t border-zinc-700/70">
+                <div className="flex justify-between items-baseline font-bold text-base pt-2.5 border-t border-[var(--md-outline-variant)]">
                   <span>Total ({totalDurationMin} min)</span>
-                  <span className="text-[#D97706]">{formatPrice(totalPriceCents)}</span>
+                  <span className="text-lg text-[var(--md-primary)]">
+                    {formatPrice(totalPriceCents)}
+                  </span>
                 </div>
               </div>
             </div>
 
             <form onSubmit={handleConfirm} className="space-y-4">
               <div>
-                <label className="block text-xs uppercase tracking-wider text-zinc-300 font-semibold mb-1.5">
+                <label
+                  htmlFor="booking-customer-name"
+                  className="block text-xs uppercase tracking-wider text-[var(--md-on-surface-variant)] font-semibold mb-1.5"
+                >
                   Seu Nome *
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[var(--md-on-surface-variant)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="booking-customer-name"
                     type="text"
                     required
                     minLength={2}
                     placeholder="Como prefere ser chamado?"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#27272A] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-[#F4F4F5] placeholder:text-zinc-500 text-sm"
+                    className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border border-[var(--md-outline)] focus:border-[#F59E0B] focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm"
                   />
                 </div>
               </div>
 
               {!waSession?.verified && (
                 <div>
-                  <label className="block text-xs uppercase tracking-wider text-zinc-300 font-semibold mb-1.5">
+                  <label
+                    htmlFor="booking-customer-phone"
+                    className="block text-xs uppercase tracking-wider text-[var(--md-on-surface-variant)] font-semibold mb-1.5"
+                  >
                     Seu WhatsApp (com DDD) *
                   </label>
                   <div className="relative">
-                    <MessageCircle className="w-4 h-4 text-emerald-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <MessageCircle className="w-4 h-4 text-[var(--md-success)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="booking-customer-phone"
                       type="tel"
                       required
                       placeholder="(11) 99999-8888"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#27272A] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-[#F4F4F5] placeholder:text-zinc-500 text-sm"
+                      className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border border-[var(--md-outline)] focus:border-[#F59E0B] focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm"
                     />
                   </div>
-                  <p className="text-[11px] text-zinc-400 mt-1">
+                  <p className="text-xs text-[var(--md-on-surface-variant)] mt-1.5">
                     Usado apenas para enviar sua confirmação e link de cancelamento no WhatsApp.
                   </p>
                 </div>
               )}
 
-              <p className="text-xs text-zinc-400 bg-[#1A1A1D] border border-zinc-800 rounded-xl p-3">
+              <p className="text-xs sm:text-sm text-[var(--md-on-surface-variant)] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] rounded-lg p-3.5">
                 Cancelamentos ou reagendamentos sem custo podem ser feitos pelo link enviado no
                 WhatsApp com até{" "}
-                <strong className="text-zinc-200">
+                <strong className="text-[var(--md-on-surface)]">
                   {config?.cancelNoticeHours ?? 2} horas
                 </strong>{" "}
                 de antecedência.
@@ -902,7 +1024,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 px-5 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-60 text-white font-bold text-sm sm:text-base shadow-lg shadow-[#D97706]/25 transition flex items-center justify-center gap-2"
+                className="w-full min-h-[52px] py-3.5 px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-60 text-[#1A1308] font-bold text-base shadow-lg shadow-[#D97706]/20 transition flex items-center justify-center gap-2"
               >
                 {submitting ? "Confirmando..." : "Confirmar Agendamento"}
                 {!submitting && <Check className="w-5 h-5" />}
@@ -912,32 +1034,44 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         )}
       </main>
 
-      {/* Sticky bottom bar for Steps 1-3 */}
+      {/* Sticky bottom summary bar for Steps 1-3 */}
       {step < 4 && (
-        <div className="fixed bottom-0 inset-x-0 bg-[#18181B]/95 backdrop-blur border-t border-zinc-800 px-4 py-3 z-30">
+        <div className="fixed bottom-0 inset-x-0 bg-[var(--md-surface)]/95 backdrop-blur border-t border-[var(--md-outline)] px-4 py-3 z-30 shadow-2xl">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             {step > 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))}
-                className="px-3.5 py-2.5 rounded-xl bg-[#27272A] hover:bg-zinc-700 text-zinc-200 text-sm font-medium flex items-center gap-1 transition"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Voltar
-              </button>
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))}
+                  className="min-h-[48px] px-3.5 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] border border-[var(--md-outline)] text-[var(--md-on-surface)] text-sm font-semibold flex items-center gap-1 transition shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Voltar
+                </button>
+                <div className="hidden sm:block text-xs truncate">
+                  <p className="font-bold text-[var(--md-primary)]">
+                    {formatPrice(totalPriceCents)}
+                  </p>
+                  <p className="text-[var(--md-on-surface-variant)]">
+                    {selectedServiceIds.length} serviço(s) • {totalDurationMin} min
+                  </p>
+                </div>
+              </div>
             ) : (
               <div className="text-xs sm:text-sm">
                 {selectedServiceIds.length > 0 ? (
                   <>
-                    <p className="font-bold text-[#D97706]">
+                    <p className="font-bold text-base text-[var(--md-primary)]">
                       {formatPrice(totalPriceCents)}
                     </p>
-                    <p className="text-zinc-400 text-xs">
+                    <p className="text-[var(--md-on-surface-variant)] text-xs">
                       {selectedServiceIds.length} serviço(s) • {totalDurationMin} min
                     </p>
                   </>
                 ) : (
-                  <p className="text-zinc-400">Selecione ao menos 1 serviço</p>
+                  <p className="text-[var(--md-on-surface-variant)]">
+                    Selecione ao menos 1 serviço
+                  </p>
                 )}
               </div>
             )}
@@ -947,7 +1081,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 type="button"
                 disabled={selectedServiceIds.length === 0}
                 onClick={() => setStep(2)}
-                className="px-5 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center gap-1.5 transition"
+                className="min-h-[48px] px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-40 disabled:cursor-not-allowed text-[#1A1308] font-bold text-sm flex items-center gap-1.5 transition shrink-0"
               >
                 Escolher Barbeiro
                 <ChevronRight className="w-4 h-4" />
@@ -955,7 +1089,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
             )}
 
             {step === 2 && (
-              <div className="text-right text-xs text-zinc-400">
+              <div className="text-right text-xs sm:text-sm text-[var(--md-on-surface-variant)]">
                 Toque no profissional desejado
               </div>
             )}
@@ -965,7 +1099,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 type="button"
                 disabled={!selectedTime}
                 onClick={() => setStep(4)}
-                className="px-5 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center gap-1.5 transition"
+                className="min-h-[48px] px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-40 disabled:cursor-not-allowed text-[#1A1308] font-bold text-sm flex items-center gap-1.5 transition shrink-0"
               >
                 Continuar
                 <ChevronRight className="w-4 h-4" />

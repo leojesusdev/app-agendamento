@@ -1,5 +1,20 @@
 import type { Metadata } from "next";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "AgendaBarber — Plataforma de Agendamento para Barbearias",
@@ -13,8 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
-      <body className="min-h-screen bg-[#121212] text-[#F4F4F5] selection:bg-[#D97706]/30 selection:text-[#F4F4F5]">
+    <html
+      lang="pt-BR"
+      className={`${playfair.variable} ${jakarta.variable}`}
+    >
+      <body className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] antialiased selection:bg-[#D97706]/30 selection:text-[var(--md-on-surface)]">
         {children}
       </body>
     </html>
