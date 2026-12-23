@@ -52,16 +52,24 @@ export async function POST(req: NextRequest) {
       to: user.email,
       name: user.name,
       resetUrl,
-      barbershopName: barbershop?.name || "AgendaBarber",
+      barbershopName: barbershop?.name || "Corte Agendado",
     });
+
+    if (!emailResult.sent) {
+      return NextResponse.json(
+        {
+          error:
+            emailResult.error ||
+            "Não foi possível enviar o e-mail de recuperação no momento. Tente novamente ou acione o suporte.",
+        },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json({
       ok: true,
       message:
-        emailResult.provider === "resend"
-          ? "Enviamos um e-mail com o link para redefinir sua senha. Verifique sua caixa de entrada e spam."
-          : "Link de recuperação gerado! (Configure RESEND_API_KEY para envio real por e-mail.)",
-      ...(emailResult.previewUrl ? { previewUrl: emailResult.previewUrl } : {}),
+        "Enviamos um e-mail com o link para redefinir sua senha. Verifique sua caixa de entrada e spam.",
     });
   } catch (error) {
     console.error("Forgot password error:", error);

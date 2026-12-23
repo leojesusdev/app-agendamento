@@ -92,7 +92,7 @@ export default function ResetPasswordPage({
           </div>
           <h1 className="font-serif text-2xl font-bold">Redefinir Senha</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Painel Administrativo — AgendaBarber
+            Painel Administrativo — Corte Agendado
           </p>
         </div>
 

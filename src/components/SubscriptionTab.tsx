@@ -11,7 +11,6 @@ import {
   Check,
   ShieldCheck,
   RefreshCw,
-  FlaskConical,
   Clock,
 } from "lucide-react";
 
@@ -72,7 +71,6 @@ export default function SubscriptionTab({
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [provider, setProvider] = useState<"simulator" | "mercadopago">("simulator");
 
   const [method, setMethod] = useState<"PIX" | "CREDIT_CARD" | "DEBIT_CARD">("PIX");
   const [payerName, setPayerName] = useState("");
@@ -97,7 +95,6 @@ export default function SubscriptionTab({
         const data = await res.json();
         setSubscription(data.subscription);
         setPayments(data.payments || []);
-        setProvider(data.provider || "simulator");
         if (onStatusChange && data.subscription) {
           onStatusChange(data.subscription);
         }
@@ -158,45 +155,6 @@ export default function SubscriptionTab({
       await loadSubscription();
     } catch {
       setFeedback({ type: "err", text: "Erro de conexão ao processar pagamento." });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleSimulateApprovePix(paymentId: string) {
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/subscription/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve_payment", paymentId }),
-      });
-      if (res.ok) {
-        setActivePix(null);
-        setFeedback({
-          type: "ok",
-          text: "Pix confirmado! Assinatura renovada por +30 dias e painel desbloqueado.",
-        });
-        await loadSubscription();
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleSimulateState(state: "ACTIVE" | "GRACE_PERIOD" | "BLOCKED") {
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/subscription/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "set_state", state }),
-      });
-      if (res.ok) {
-        await loadSubscription();
-      }
     } finally {
       setSubmitting(false);
     }
@@ -478,22 +436,11 @@ export default function SubscriptionTab({
                   {copied ? "Copiado" : "Copiar"}
                 </button>
               </div>
-
-              {provider === "simulator" && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSimulateApprovePix(activePix.id)}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
-                >
-                  Simular Confirmação do Pix (Modo Teste)
-                </button>
-              )}
             </div>
           )}
         </div>
 
-        {/* Side Info + Simulator Controls */}
+        {/* Side Info */}
         <div className="space-y-4">
           <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 text-sm">
             <h3 className="font-serif text-lg font-bold">Detalhes do Plano</h3>
@@ -521,7 +468,7 @@ export default function SubscriptionTab({
               <div className="flex justify-between">
                 <span className="text-zinc-400">Gateway</span>
                 <span className="font-medium text-sky-400">
-                  {provider === "mercadopago" ? "Mercado Pago (Produção)" : "Mercado Pago (Simulador)"}
+                  Mercado Pago (Produção)
                 </span>
               </div>
             </div>
@@ -531,44 +478,6 @@ export default function SubscriptionTab({
               <strong>Suporte</strong> ficam liberadas até a confirmação do pagamento.
             </p>
           </div>
-
-          {provider === "simulator" && (
-            <div className="bg-[#1C1C1F] border border-zinc-800 rounded-2xl p-4 space-y-2.5">
-              <p className="text-xs font-semibold text-[#D97706] flex items-center gap-1.5">
-                <FlaskConical className="w-4 h-4" />
-                Simulador de Estados (Ambiente Local)
-              </p>
-              <p className="text-[11px] text-zinc-400">
-                Teste o comportamento do painel em cada estágio da assinatura:
-              </p>
-              <div className="grid grid-cols-1 gap-1.5">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSimulateState("ACTIVE")}
-                  className="py-2 px-3 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium text-left"
-                >
-                  1. Simular Assinatura Em Dia
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSimulateState("GRACE_PERIOD")}
-                  className="py-2 px-3 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 border border-[#D97706]/40 text-amber-200 text-xs font-medium text-left"
-                >
-                  2. Simular Carência (2 dias vencido)
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSimulateState("BLOCKED")}
-                  className="py-2 px-3 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-medium text-left"
-                >
-                  3. Simular Bloqueado (+5 dias vencido)
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

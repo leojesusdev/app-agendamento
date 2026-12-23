@@ -33,7 +33,7 @@ export default function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
   useEffect(() => {
-    document.title = "Criar Conta — AgendaBarber";
+    document.title = "Criar Conta — Corte Agendado";
   }, []);
 
   const slug = useMemo(

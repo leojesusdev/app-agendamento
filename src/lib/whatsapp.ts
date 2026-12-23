@@ -42,10 +42,10 @@ export async function sendWhatsAppMessage(params: {
   const provider = (
     barbershop?.whatsappProvider ||
     process.env.WHATSAPP_PROVIDER ||
-    "simulator"
+    "evolution"
   ).toLowerCase();
 
-  let status = "SENT";
+  let status = "FAILED";
 
   if (provider === "evolution") {
     const apiUrl = (
@@ -110,7 +110,7 @@ export async function sendWhatsAppMessage(params: {
       status = "FAILED";
     }
   } else {
-    status = "DELIVERED";
+    status = "FAILED";
   }
 
   return prisma.whatsAppMessage.create({
@@ -140,7 +140,7 @@ export async function handleInboundWhatsAppMessage(params: {
     throw new Error("Barbearia não encontrada.");
   }
 
-  const provider = (barbershop.whatsappProvider || "simulator").toLowerCase();
+  const provider = (barbershop.whatsappProvider || "evolution").toLowerCase();
 
   await prisma.whatsAppMessage.create({
     data: {

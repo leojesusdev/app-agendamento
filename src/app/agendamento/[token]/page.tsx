@@ -271,7 +271,7 @@ export default function ManageAppointmentPage({
               <Flame className="w-5 h-5 text-[#D97706]" />
             )}
             <span className="font-serif font-bold text-sm">
-              {config?.name || "Navalha & Brasa"}
+              {config?.name || "Corte Agendado"}
             </span>
           </div>
         </div>
@@ -531,15 +531,17 @@ export default function ManageAppointmentPage({
           )}
 
           <div className="pt-2 border-t border-zinc-800 flex flex-col sm:flex-row gap-2">
-            <Link
-              href={`/simulador?phone=${encodeURIComponent(appointment.customerPhone)}${
-                config?.slug ? `&slug=${encodeURIComponent(config.slug)}` : ""
-              }`}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center justify-center gap-1.5 transition"
-            >
-              <MessageCircle className="w-4 h-4" />
-              Ver conversa no Simulador WhatsApp
-            </Link>
+            {config?.whatsappNumber && (
+              <a
+                href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Falar com a barbearia no WhatsApp
+              </a>
+            )}
             <Link
               href={config?.slug ? `/b/${config.slug}` : "/"}
               className="flex-1 py-2.5 px-3 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition"

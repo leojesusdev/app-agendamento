@@ -22,7 +22,7 @@ model Barbershop {
   active              Boolean           @default(true)
 
   // WhatsApp individual por barbearia
-  whatsappProvider    String            @default("simulator") // "simulator" | "evolution" | "meta"
+  whatsappProvider    String            @default("evolution") // "evolution" | "meta"
   whatsappApiUrl      String?
   whatsappApiKey      String?
   whatsappInstance    String?

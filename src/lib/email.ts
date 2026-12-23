@@ -1,7 +1,7 @@
 export interface SendResetEmailResult {
   sent: boolean;
-  provider: "resend" | "simulator";
-  previewUrl?: string;
+  provider: "resend";
+  error?: string;
 }
 
 export async function sendPasswordResetEmail(params: {
@@ -10,19 +10,17 @@ export async function sendPasswordResetEmail(params: {
   resetUrl: string;
   barbershopName?: string;
 }): Promise<SendResetEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = process.env.RESEND_API_KEY?.trim();
   const from =
-    process.env.EMAIL_FROM || "Navalha & Brasa <onboarding@resend.dev>";
-  const shopName = params.barbershopName || "Barbearia Navalha & Brasa";
+    process.env.EMAIL_FROM || "Corte Agendado <nao-responda@corteagendado.com.br>";
+  const shopName = params.barbershopName || "Corte Agendado";
 
   if (!apiKey) {
-    console.log(
-      `[EMAIL SIMULATOR] Link de recuperação para ${params.to}: ${params.resetUrl}`
-    );
+    console.error("[EMAIL] RESEND_API_KEY não configurada no servidor.");
     return {
-      sent: true,
-      provider: "simulator",
-      previewUrl: params.resetUrl,
+      sent: false,
+      provider: "resend",
+      error: "Serviço de e-mail (RESEND_API_KEY) não configurado no servidor.",
     };
   }
 

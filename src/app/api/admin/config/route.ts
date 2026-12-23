@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest) {
   // WhatsApp individual da barbearia
   if (body.whatsappProvider !== undefined) {
     const p = String(body.whatsappProvider).toLowerCase();
-    if (["simulator", "evolution", "meta"].includes(p)) {
+    if (["evolution", "meta"].includes(p)) {
       data.whatsappProvider = p;
     }
   }

@@ -68,7 +68,7 @@ export async function POST(
     data: {
       ticketId: id,
       senderRole: "SUPER_ADMIN",
-      senderName: session.name || "Suporte AgendaBarber",
+      senderName: session.name || "Suporte Corte Agendado",
       body: text,
     },
   });

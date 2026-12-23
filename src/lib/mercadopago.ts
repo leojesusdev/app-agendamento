@@ -17,7 +17,7 @@ export interface CreatePaymentInput {
 }
 
 export interface ProviderPaymentResult {
-  provider: "simulator" | "mercadopago";
+  provider: "mercadopago";
   status: "PENDING" | "APPROVED" | "REJECTED";
   externalId: string;
   pixQrCode?: string;
@@ -25,55 +25,41 @@ export interface ProviderPaymentResult {
   errorMessage?: string;
 }
 
-export function getPaymentProvider(): "simulator" | "mercadopago" {
-  const env = (process.env.PAYMENT_PROVIDER || "simulator").toLowerCase();
-  if (env === "mercadopago" && process.env.MERCADOPAGO_ACCESS_TOKEN) {
-    return "mercadopago";
-  }
-  return "simulator";
+export function getPaymentProvider(): "mercadopago" {
+  return "mercadopago";
 }
 
-function generateSimulatedPixCode(amountCents: number, txId: string): string {
-  const amountStr = (amountCents / 100).toFixed(2);
-  return `00020126580014BR.GOV.BCB.PIX0136navalha-e-brasa-assinatura-mp5204000053039865405${amountStr}5802BR5925BARBEARIA NAVALHA E BRASA6009SAO PAULO62140510${txId.slice(0, 10).toUpperCase()}6304ABCD`;
+export function isMercadoPagoConfigured(): boolean {
+  return Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN?.trim());
 }
 
 export async function createSubscriptionCharge(
   input: CreatePaymentInput
 ): Promise<ProviderPaymentResult> {
-  const provider = getPaymentProvider();
   const amountFloat = Number((input.amountCents / 100).toFixed(2));
+  const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
 
-  if (provider === "simulator") {
-    const extId = `sim_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-    if (input.method === "PIX") {
-      return {
-        provider: "simulator",
-        status: "PENDING",
-        externalId: extId,
-        pixQrCode: generateSimulatedPixCode(input.amountCents, extId),
-      };
-    }
-    // Credit / Debit card approved immediately in simulator
+  if (!accessToken) {
     return {
-      provider: "simulator",
-      status: "APPROVED",
-      externalId: extId,
+      provider: "mercadopago",
+      status: "REJECTED",
+      externalId: `mp_unconfigured_${Date.now()}`,
+      errorMessage:
+        "Pagamentos via Mercado Pago ainda não foram configurados no servidor (MERCADOPAGO_ACCESS_TOKEN ausente).",
     };
   }
 
   // Real Mercado Pago API (v1/payments)
-  const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN!;
   const idempotencyKey = crypto.randomUUID();
 
   const mpBody: Record<string, unknown> = {
     transaction_amount: amountFloat,
-    description: "Assinatura Mensal — Barbearia Navalha & Brasa",
+    description: "Assinatura Mensal — Corte Agendado",
     external_reference: input.externalReference,
     payer: {
       email: input.payerEmail,
       first_name: input.payerName.split(" ")[0] || "Cliente",
-      last_name: input.payerName.split(" ").slice(1).join(" ") || "Navalha",
+      last_name: input.payerName.split(" ").slice(1).join(" ") || "Corte Agendado",
       ...(input.payerCpf
         ? {
             identification: {

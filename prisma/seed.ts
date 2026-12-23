@@ -22,7 +22,7 @@ function addDays(days: number): string {
 async function main() {
   // 1. Super Admin padrão da plataforma
   const superEmail = (
-    process.env.SUPER_ADMIN_EMAIL || "superadmin@agendabarber.com.br"
+    process.env.SUPER_ADMIN_EMAIL || "admin@corteagendado.com.br"
   ).toLowerCase();
   const superPass = process.env.SUPER_ADMIN_PASSWORD || "super123";
   const superHash = await bcrypt.hash(superPass, 10);
@@ -39,7 +39,12 @@ async function main() {
     },
   });
 
-  // 2. Barbearia de demonstração: Navalha & Brasa
+  if (process.env.SEED_DEMO !== "true") {
+    console.log("Seed de produção concluído! Super Admin garantido:", superEmail);
+    return;
+  }
+
+  // 2. Barbearia de demonstração (somente quando SEED_DEMO=true)
   const barbershop = await prisma.barbershop.upsert({
     where: { slug: "navalha-e-brasa" },
     update: {},

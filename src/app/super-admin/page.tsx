@@ -110,7 +110,7 @@ export default function SuperAdminPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Super Admin — AgendaBarber";
+    document.title = "Super Admin — Corte Agendado";
     loadOverview();
   }, [loadOverview]);
 
@@ -283,7 +283,7 @@ export default function SuperAdminPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="superadmin@agendabarber.com.br"
+                placeholder="admin@corteagendado.com.br"
                 className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
               />
             </div>
@@ -343,7 +343,7 @@ export default function SuperAdminPage() {
               <h1 className="text-base font-bold text-white">
                 Painel Super Admin
               </h1>
-              <p className="text-xs text-zinc-400">AgendaBarber SaaS</p>
+              <p className="text-xs text-zinc-400">Corte Agendado SaaS</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

@@ -902,7 +902,7 @@ export default function AdminDashboard() {
       subscription: "Assinatura",
       support: "Suporte",
     };
-    const shop = config?.name || "AgendaBarber";
+    const shop = config?.name || "Corte Agendado";
     document.title = user
       ? `${tabLabels[tab] || "Painel"} — ${shop}`
       : `Entrar — ${shop}`;
@@ -942,7 +942,7 @@ export default function AdminDashboard() {
                 ? "Cadastre seu e-mail e senha de administrador para começar"
                 : authMode === "forgot"
                 ? "Informe seu e-mail cadastrado para receber o link de redefinição"
-                : "AgendaBarber"}
+                : "Corte Agendado"}
             </p>
           </div>
 
@@ -1150,7 +1150,7 @@ export default function AdminDashboard() {
             )}
             <div className="min-w-0">
               <h1 className="font-serif font-bold text-base sm:text-lg leading-tight truncate">
-                {config?.name || "AgendaBarber"}
+                {config?.name || "Corte Agendado"}
               </h1>
               <p className="text-xs text-[var(--md-on-surface-variant)] truncate">
                 {user.email}
@@ -1181,16 +1181,6 @@ export default function AdminDashboard() {
               className="min-h-[44px] inline-flex items-center justify-center px-3 rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] text-xs font-semibold text-[var(--md-on-surface)] border border-[var(--md-outline-variant)] transition"
             >
               Ver Site
-            </Link>
-            <Link
-              href={
-                config?.slug
-                  ? `/simulador?slug=${encodeURIComponent(config.slug)}`
-                  : "/simulador"
-              }
-              className="hidden md:inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg bg-[var(--md-success-container)] hover:opacity-90 text-xs font-semibold text-[var(--md-success)] border border-emerald-500/30 transition"
-            >
-              Simulador WA
             </Link>
             <button
               type="button"
@@ -2695,30 +2685,33 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
-                  { id: "simulator", label: "Simulador (Testes Grátis)" },
-                  { id: "evolution", label: "Evolution API (WhatsApp Próprio)" },
+                  { id: "evolution", label: "Evolution API (WhatsApp via QR Code)" },
                   { id: "meta", label: "Meta Cloud API (Oficial)" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      setConfig({ ...config, whatsappProvider: opt.id })
-                    }
-                    className={`px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition ${
-                      config.whatsappProvider === opt.id
-                        ? "border-[#D97706] bg-[#D97706]/15 text-amber-200"
-                        : "border-zinc-700 bg-[#121212] text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                ].map((opt) => {
+                  const activeProvider =
+                    config.whatsappProvider === "meta" ? "meta" : "evolution";
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setConfig({ ...config, whatsappProvider: opt.id })
+                      }
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition ${
+                        activeProvider === opt.id
+                          ? "border-[#D97706] bg-[#D97706]/15 text-amber-200"
+                          : "border-zinc-700 bg-[#121212] text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              {config.whatsappProvider === "evolution" && (
+              {config.whatsappProvider !== "meta" && (
                 <div className="space-y-4">
                   <EvolutionConnectCard
                     apiUrl={config.whatsappApiUrl}
@@ -2925,25 +2918,22 @@ export default function AdminDashboard() {
         {/* WHATSAPP LOGS TAB */}
         {tab === "whatsapp" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-xl font-bold">
                 Histórico de Mensagens WhatsApp
               </h2>
-              <Link
-                href={
-                  config?.slug
-                    ? `/simulador?slug=${encodeURIComponent(config.slug)}`
-                    : "/simulador"
-                }
+              <button
+                type="button"
+                onClick={() => setTab("config")}
                 className="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold"
               >
-                Abrir Simulador WhatsApp
-              </Link>
+                Configurar WhatsApp
+              </button>
             </div>
 
             {logs.length === 0 ? (
               <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
-                Nenhuma mensagem registrada ainda. Use o Simulador WhatsApp para testar!
+                Nenhuma mensagem registrada ainda. Conecte seu WhatsApp em Configurações para iniciar os envios automáticos.
               </div>
             ) : (
               <div className="space-y-2.5">

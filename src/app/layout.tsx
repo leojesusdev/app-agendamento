@@ -17,7 +17,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "AgendaBarber — Plataforma de Agendamento para Barbearias",
+  title: "Corte Agendado — Plataforma de Agendamento para Barbearias",
   description:
     "Sistema SaaS completo de agendamento online, gestão financeira e WhatsApp individual para barbearias.",
 };

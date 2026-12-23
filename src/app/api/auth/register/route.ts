@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
           slogan: "Agende seu horário online com praticidade.",
           address,
           whatsappNumber: normalizedWhatsapp,
-          whatsappProvider: "simulator",
+          whatsappProvider: "evolution",
           welcomeMessage: `Olá! Bem-vindo à *${barbershopName}* 💈\n\nPara agendar seu horário online, acesse o link abaixo:\n\n{{LINK}}`,
           slotDurationMin: 30,
           cancelNoticeHours: 2,

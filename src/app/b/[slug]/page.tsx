@@ -26,7 +26,7 @@ export async function generateMetadata({
     // fallback if db unavailable during build
   }
   return {
-    title: "Agendamento Online — AgendaBarber",
+    title: "Agendamento Online — Corte Agendado",
     description: "Agende seu horário online com praticidade.",
   };
 }

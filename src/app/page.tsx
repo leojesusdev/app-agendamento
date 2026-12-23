@@ -14,7 +14,7 @@ import {
 import ThemeToggle from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
-  title: "AgendaBarber — Sistema de Agendamento para Barbearias",
+  title: "Corte Agendado — Sistema de Agendamento para Barbearias",
   description:
     "Plataforma de agendamento online, gestão financeira e WhatsApp individual para barbearias. Teste grátis por 14 dias.",
 };
@@ -31,7 +31,7 @@ export default function LandingPage() {
             </div>
             <div className="truncate">
               <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[var(--md-on-surface)]">
-                AgendaBarber
+                Corte Agendado
               </span>
               <span className="ml-2 hidden sm:inline-block rounded-md bg-[var(--md-surface-container-high)] px-2 py-0.5 text-xs font-semibold text-[var(--md-on-surface-variant)]">
                 Plataforma
@@ -41,12 +41,6 @@ export default function LandingPage() {
 
           <nav className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeToggle />
-            <Link
-              href="/b/navalha-e-brasa"
-              className="hidden md:inline-flex items-center justify-center min-h-[44px] rounded-lg px-3.5 text-sm font-medium text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
-            >
-              Ver demonstração
-            </Link>
             <Link
               href="/admin"
               className="inline-flex items-center justify-center min-h-[44px] rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
@@ -93,10 +87,10 @@ export default function LandingPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/b/navalha-e-brasa"
+                href="/admin"
                 className="inline-flex min-h-[52px] items-center justify-center rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-7 text-base font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
               >
-                Ver barbearia de exemplo
+                Acessar meu painel
               </Link>
             </div>
           </div>
@@ -195,7 +189,7 @@ export default function LandingPage() {
       <footer className="border-t border-[var(--md-outline-variant)] bg-[var(--md-surface)] py-6 text-sm text-[var(--md-on-surface-variant)]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} AgendaBarber — Plataforma para
+            © {new Date().getFullYear()} Corte Agendado — Plataforma para
             Barbearias
           </p>
           <div className="flex items-center gap-5">

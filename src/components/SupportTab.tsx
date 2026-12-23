@@ -128,7 +128,7 @@ export default function SupportTab() {
   }
 
   const waUrl = `https://wa.me/${support.whatsapp}?text=${encodeURIComponent(
-    "Olá! Preciso de suporte na plataforma AgendaBarber."
+    "Olá! Preciso de suporte na plataforma Corte Agendado."
   )}`;
 
   return (
@@ -354,7 +354,7 @@ export default function SupportTab() {
                               isSupport ? "text-emerald-300" : "text-zinc-400"
                             }`}
                           >
-                            {isSupport ? "Suporte AgendaBarber" : "Você"} •{" "}
+                            {isSupport ? "Suporte Corte Agendado" : "Você"} •{" "}
                             {new Date(m.createdAt).toLocaleTimeString("pt-BR", {
                               hour: "2-digit",
                               minute: "2-digit",

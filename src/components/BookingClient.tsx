@@ -422,17 +422,17 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 Gerenciar / Cancelar ou Reagendar
                 <ExternalLink className="w-4 h-4" />
               </Link>
-              <Link
-                href={`/simulador?phone=${encodeURIComponent(appt.customerPhone)}${
-                  config?.slug || slug
-                    ? `&slug=${encodeURIComponent(config?.slug || slug || "")}`
-                    : ""
-                }`}
-                className="w-full py-3 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-medium text-sm flex items-center justify-center gap-2 transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Ver mensagem enviada no Simulador WhatsApp
-              </Link>
+              {config?.whatsappNumber && (
+                <a
+                  href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-medium text-sm flex items-center justify-center gap-2 transition"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Falar com a barbearia no WhatsApp
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -480,18 +480,18 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         <div className="relative max-w-2xl mx-auto px-4 pt-4 pb-6">
           <div className="flex items-center justify-end gap-2 mb-5">
             <ThemeToggle className="!bg-[#1E1B18]/85 !border-[#4E4740] !text-[#F5F2ED]" />
-            <Link
-              href={
-                config?.slug || slug
-                  ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
-                  : "/simulador"
-              }
-              title="Simulador WhatsApp"
-              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp</span>
-            </Link>
+            {config?.whatsappNumber && (
+              <a
+                href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Falar no WhatsApp"
+                className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
+              </a>
+            )}
             <Link
               href="/admin"
               title="Painel Administrativo"
@@ -543,7 +543,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
       <main className="max-w-2xl mx-auto px-4 pt-5">
         {/* WhatsApp session banner */}
-        {waSession?.verified ? (
+        {waSession?.verified && (
           <div className="mb-5 px-4 py-3 rounded-[10px] bg-[var(--md-success-container)] border border-emerald-500/40 flex items-center gap-3 text-sm">
             <MessageCircle className="w-5 h-5 text-[var(--md-success)] shrink-0" />
             <div>
@@ -554,25 +554,6 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 Ao finalizar, enviaremos a confirmação direto no seu WhatsApp.
               </p>
             </div>
-          </div>
-        ) : (
-          <div className="mb-5 px-4 py-3 rounded-[10px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[var(--md-on-surface-variant)]">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
-              <span>
-                Quer testar o fluxo completo vindo da bio do Instagram pelo WhatsApp?
-              </span>
-            </div>
-            <Link
-              href={
-                config?.slug || slug
-                  ? `/simulador?slug=${encodeURIComponent(config?.slug || slug || "")}`
-                  : "/simulador"
-              }
-              className="shrink-0 min-h-[44px] inline-flex items-center justify-center px-3.5 rounded-lg bg-[var(--md-success-container)] text-[#34D399] border border-emerald-500/40 hover:bg-emerald-600/30 font-semibold transition"
-            >
-              Abrir Simulador
-            </Link>
           </div>
         )}
 
@@ -714,7 +695,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
             <div className="mb-1">
               <h2 className="font-serif text-xl font-bold">Escolha o profissional</h2>
               <p className="text-xs text-zinc-400">
-                Nossa equipe de especialistas da Navalha &amp; Brasa.
+                Nossa equipe de especialistas{config?.name ? ` da ${config.name}` : ""}.
               </p>
             </div>
 

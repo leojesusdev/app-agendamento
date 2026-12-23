@@ -256,7 +256,7 @@ export function getSupportInfo() {
     /\D/g,
     ""
   );
-  const email = process.env.SUPPORT_EMAIL || "suporte@agendabarber.com.br";
+  const email = process.env.SUPPORT_EMAIL || "suporte@corteagendado.com.br";
 
   return {
     whatsapp,
