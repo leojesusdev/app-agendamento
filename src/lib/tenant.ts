@@ -71,8 +71,15 @@ export function extractSubdomainFromHost(hostHeader: string | null): string | nu
     return null;
   }
 
-  // Vercel default domains (*.vercel.app) use path fallback /b/[slug]
-  if (host.endsWith(".vercel.app") || host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+  // Default preview/IP-based domains use path fallback /b/[slug]
+  if (
+    host.endsWith(".vercel.app") ||
+    host.endsWith(".sslip.io") ||
+    host.endsWith(".nip.io") ||
+    host.endsWith(".hstgr.cloud") ||
+    host === "localhost" ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(host)
+  ) {
     return null;
   }
 

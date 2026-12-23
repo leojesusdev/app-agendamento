@@ -545,52 +545,6 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
           </div>
         )}
 
-        {/* Numbered M3 Stepper */}
-        <nav aria-label="Etapas do agendamento" className="grid grid-cols-4 gap-2 mb-6">
-          {stepsMeta.map((s) => {
-            const isCurrent = step === s.num;
-            const isDone = step > s.num;
-            const canJump =
-              s.num === 1 ||
-              (s.num === 2 && selectedServiceIds.length > 0) ||
-              (s.num === 3 && selectedServiceIds.length > 0 && Boolean(selectedBarberId)) ||
-              (s.num === 4 &&
-                selectedServiceIds.length > 0 &&
-                Boolean(selectedBarberId) &&
-                Boolean(selectedTime));
-
-            return (
-              <button
-                key={s.num}
-                type="button"
-                disabled={!canJump}
-                aria-current={isCurrent ? "step" : undefined}
-                onClick={() => canJump && setStep(s.num)}
-                className={`min-h-[56px] flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[10px] border text-xs transition ${
-                  isCurrent
-                    ? "bg-[var(--md-primary-container)] border-[#F59E0B] text-[var(--md-on-surface)] font-bold"
-                    : isDone
-                    ? "bg-[var(--md-surface-container)] border-[var(--md-outline)] text-[var(--md-on-surface)] hover:border-[#D97706]"
-                    : "bg-[var(--md-surface)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-muted)] cursor-not-allowed"
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                    isCurrent
-                      ? "bg-[#F59E0B] text-[#1A1308]"
-                      : isDone
-                      ? "bg-emerald-600 text-white"
-                      : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]"
-                  }`}
-                >
-                  {isDone ? <Check className="w-3 h-3" /> : s.num}
-                </span>
-                <span className="truncate max-w-full">{s.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
         {errorMsg && (
           <div
             role="alert"
@@ -601,8 +555,68 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
           </div>
         )}
 
+        {config && services.length === 0 && !errorMsg && (
+          <div className="p-6 rounded-[10px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-center space-y-2">
+            <Scissors className="w-8 h-8 text-[var(--md-primary)] mx-auto opacity-80" />
+            <p className="font-serif text-lg font-bold text-[var(--md-on-surface)]">
+              Nenhum serviço disponível no momento
+            </p>
+            <p className="text-sm text-[var(--md-on-surface-variant)]">
+              Esta barbearia ainda não cadastrou serviços para agendamento online.
+            </p>
+          </div>
+        )}
+
+        {/* Numbered M3 Stepper (somente quando houver serviços cadastrados) */}
+        {config && services.length > 0 && (
+          <nav aria-label="Etapas do agendamento" className="grid grid-cols-4 gap-2 mb-6">
+            {stepsMeta.map((s) => {
+              const isCurrent = step === s.num;
+              const isDone = step > s.num;
+              const canJump =
+                s.num === 1 ||
+                (s.num === 2 && selectedServiceIds.length > 0) ||
+                (s.num === 3 && selectedServiceIds.length > 0 && Boolean(selectedBarberId)) ||
+                (s.num === 4 &&
+                  selectedServiceIds.length > 0 &&
+                  Boolean(selectedBarberId) &&
+                  Boolean(selectedTime));
+
+              return (
+                <button
+                  key={s.num}
+                  type="button"
+                  disabled={!canJump}
+                  aria-current={isCurrent ? "step" : undefined}
+                  onClick={() => canJump && setStep(s.num)}
+                  className={`min-h-[56px] flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[10px] border text-xs transition ${
+                    isCurrent
+                      ? "bg-[var(--md-primary-container)] border-[#F59E0B] text-[var(--md-on-surface)] font-bold"
+                      : isDone
+                      ? "bg-[var(--md-surface-container)] border-[var(--md-outline)] text-[var(--md-on-surface)] hover:border-[#D97706]"
+                      : "bg-[var(--md-surface)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-muted)] cursor-not-allowed"
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+                      isCurrent
+                        ? "bg-[#F59E0B] text-[#1A1308]"
+                        : isDone
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]"
+                    }`}
+                  >
+                    {isDone ? <Check className="w-3 h-3" /> : s.num}
+                  </span>
+                  <span className="truncate max-w-full">{s.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
         {/* STEP 1: SERVICES */}
-        {step === 1 && (
+        {config && services.length > 0 && step === 1 && (
           <section className="space-y-3">
             <div className="flex items-end justify-between gap-2 mb-1">
               <div>
@@ -1006,7 +1020,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
       </main>
 
       {/* Sticky bottom summary bar for Steps 1-3 */}
-      {step < 4 && (
+      {config && services.length > 0 && step < 4 && (
         <div className="fixed bottom-0 inset-x-0 bg-[var(--md-surface)]/95 backdrop-blur border-t border-[var(--md-outline)] px-4 py-3 z-30 shadow-2xl">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             {step > 1 ? (
