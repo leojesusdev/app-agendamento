@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -31,9 +31,9 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
-  if (typeof document !== "undefined") {
+  useEffect(() => {
     document.title = "Criar Conta — AgendaBarber";
-  }
+  }, []);
 
   const slug = useMemo(
     () => slugifyBarbershopName(barbershopName),
