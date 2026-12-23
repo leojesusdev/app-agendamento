@@ -295,7 +295,7 @@ export default function AdminDashboard() {
       const res = await fetch("/api/admin/me");
       if (res.ok) {
         const data = await res.json();
-        if (data.authenticated && data.user) {
+        if (data.authenticated && data.user && data.user.barbershopId) {
           setUser(data.user);
           setNeedsSetup(false);
         } else {
@@ -376,6 +376,10 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (!res.ok) {
         setLoginError(data.error || "Falha ao entrar.");
+        return;
+      }
+      if (data.user?.role === "SUPER_ADMIN" && !data.user?.barbershopId) {
+        window.location.href = "/super-admin";
         return;
       }
       setUser(data.user);
