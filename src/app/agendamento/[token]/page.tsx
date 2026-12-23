@@ -16,6 +16,7 @@ import {
   MessageCircle,
   ArrowLeft,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface Barber {
   id: string;
@@ -259,6 +260,7 @@ export default function ManageAppointmentPage({
             Início
           </Link>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {config?.logoUrl ? (
               <img
                 src={config.logoUrl}

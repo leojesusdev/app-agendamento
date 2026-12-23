@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface OpeningDay {
   label: string;
@@ -465,7 +466,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
       <div className="h-[3px] w-full barber-pole-accent" aria-hidden="true" />
 
       {/* Storefront Hero with real barbershop photography */}
-      <header className="relative overflow-hidden border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)]">
+      <header className="storefront-hero-dark relative overflow-hidden border-b border-[var(--md-outline-variant)] bg-[#1E1B18]">
         <div className="absolute inset-0">
           <img
             src="/images/barbershop-hero.jpg"
@@ -478,6 +479,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
         <div className="relative max-w-2xl mx-auto px-4 pt-4 pb-6">
           <div className="flex items-center justify-end gap-2 mb-5">
+            <ThemeToggle className="!bg-[#1E1B18]/85 !border-[#4E4740] !text-[#F5F2ED]" />
             <Link
               href={
                 config?.slug || slug
@@ -485,7 +487,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                   : "/simulador"
               }
               title="Simulador WhatsApp"
-              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[var(--md-outline)] backdrop-blur flex items-center gap-1.5 transition"
+              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
             >
               <MessageCircle className="w-4 h-4" />
               <span>WhatsApp</span>
@@ -493,9 +495,9 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
             <Link
               href="/admin"
               title="Painel Administrativo"
-              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[var(--md-on-surface)] border border-[var(--md-outline)] backdrop-blur flex items-center gap-1.5 transition"
+              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#F5F2ED] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
             >
-              <ShieldCheck className="w-4 h-4 text-[var(--md-primary)]" />
+              <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
               <span>Painel</span>
             </Link>
           </div>
@@ -508,15 +510,15 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 className="w-16 h-16 rounded-[10px] object-cover border-2 border-[#D97706]/60 shadow-xl shrink-0"
               />
             ) : (
-              <div className="w-16 h-16 rounded-[10px] bg-[var(--md-surface-container)] border border-[#D97706]/50 flex items-center justify-center shadow-xl shrink-0">
-                <Flame className="w-7 h-7 text-[var(--md-primary)]" />
+              <div className="w-16 h-16 rounded-[10px] bg-[#26221E] border border-[#D97706]/50 flex items-center justify-center shadow-xl shrink-0">
+                <Flame className="w-7 h-7 text-[#F59E0B]" />
               </div>
             )}
             <div className="min-w-0">
               <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#F5F2ED] leading-tight">
                 {config?.name || "Barbearia"}
               </h1>
-              <p className="text-sm text-[#F59E0B] mt-0.5 font-medium">
+              <p className="hero-slogan text-sm text-[#F59E0B] mt-0.5 font-medium">
                 {config?.slogan || "Agende seu horário online."}
               </p>
             </div>

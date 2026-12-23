@@ -11,6 +11,7 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "AgendaBarber — Sistema de Agendamento para Barbearias",
@@ -24,12 +25,12 @@ export default function LandingPage() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2.5 min-h-[48px]">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--md-primary-container)] text-[var(--md-primary)] border border-[#D97706]/40">
+          <Link href="/" className="flex items-center gap-2.5 min-h-[48px] min-w-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--md-primary-container)] text-[var(--md-primary)] border border-[#D97706]/40 shrink-0">
               <Scissors className="h-5 w-5" />
             </div>
-            <div>
-              <span className="font-serif text-xl font-bold tracking-tight text-[var(--md-on-surface)]">
+            <div className="truncate">
+              <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[var(--md-on-surface)]">
                 AgendaBarber
               </span>
               <span className="ml-2 hidden sm:inline-block rounded-md bg-[var(--md-surface-container-high)] px-2 py-0.5 text-xs font-semibold text-[var(--md-on-surface-variant)]">
@@ -38,22 +39,23 @@ export default function LandingPage() {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-2">
+          <nav className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeToggle />
             <Link
               href="/b/navalha-e-brasa"
-              className="hidden md:inline-flex items-center justify-center min-h-[48px] rounded-lg px-4 text-sm font-medium text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
+              className="hidden md:inline-flex items-center justify-center min-h-[44px] rounded-lg px-3.5 text-sm font-medium text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
             >
               Ver demonstração
             </Link>
             <Link
               href="/admin"
-              className="inline-flex items-center justify-center min-h-[48px] rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-4 text-sm font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
+              className="inline-flex items-center justify-center min-h-[44px] rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
             >
               Entrar
             </Link>
             <Link
               href="/cadastro"
-              className="inline-flex items-center justify-center min-h-[48px] rounded-lg bg-[#D97706] px-4 text-sm font-bold text-[#1A1308] transition hover:bg-[#F59E0B]"
+              className="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#D97706] px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#1A1308] whitespace-nowrap transition hover:bg-[#F59E0B]"
             >
               Testar grátis
             </Link>

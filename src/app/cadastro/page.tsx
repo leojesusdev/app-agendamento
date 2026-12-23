@@ -18,6 +18,7 @@ import {
   validateRegistrationFields,
 } from "@/lib/validation";
 import { slugifyBarbershopName } from "@/lib/tenant";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -106,13 +107,16 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100">
       <div className="mx-auto max-w-lg">
-        <Link
-          href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Voltar para o início
-        </Link>
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Voltar para o início
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <div className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
           <div className="mb-6 flex items-center gap-3">

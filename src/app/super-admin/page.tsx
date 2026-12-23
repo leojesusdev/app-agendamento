@@ -15,6 +15,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface SupportMsg {
   id: string;
@@ -249,6 +250,9 @@ export default function SuperAdminPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
         <div className="w-full max-w-sm rounded-3xl border border-zinc-800 bg-zinc-900/70 p-7">
+          <div className="mb-3 flex justify-end">
+            <ThemeToggle />
+          </div>
           <div className="mb-6 flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
               <ShieldCheck className="h-6 w-6" />
@@ -343,9 +347,10 @@ export default function SuperAdminPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <button
               onClick={loadOverview}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}

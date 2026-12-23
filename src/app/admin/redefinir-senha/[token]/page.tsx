@@ -4,6 +4,7 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Flame, Lock, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
 import { validatePassword } from "@/lib/validation";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function ResetPasswordPage({
   params,
@@ -82,6 +83,9 @@ export default function ResetPasswordPage({
   return (
     <div className="min-h-screen bg-[#121212] text-[#F4F4F5] flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-[#27272A] border border-zinc-800 rounded-2xl p-7 shadow-2xl">
+        <div className="flex justify-end mb-2">
+          <ThemeToggle />
+        </div>
         <div className="flex flex-col items-center text-center mb-6">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center mb-3 shadow-lg shadow-[#D97706]/25">
             <Flame className="w-7 h-7 text-white" />

@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Smartphone,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface MessageItem {
   id: string;
@@ -155,12 +156,15 @@ function SimulatorContent() {
               </p>
             </div>
           </div>
-          <Link
-            href="/admin"
-            className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-[#D97706] font-medium border border-zinc-700 transition shrink-0"
-          >
-            Painel Admin
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle />
+            <Link
+              href="/admin"
+              className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-[#D97706] font-medium border border-zinc-700 transition shrink-0"
+            >
+              Painel Admin
+            </Link>
+          </div>
         </div>
       </header>
 

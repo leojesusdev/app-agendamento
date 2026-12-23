@@ -93,6 +93,22 @@ textarea:focus-visible {
   background-size: 20px 20px, 100% 100%;
 }
 
+.admin-light .barber-grain-surface {
+  background-color: var(--md-bg);
+  background-image: radial-gradient(rgba(180, 83, 9, 0.05) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Keep hero banner text crisp over the dark photo scrim even in light mode */
+.admin-light .storefront-hero-dark,
+.admin-light .storefront-hero-dark h1,
+.admin-light .storefront-hero-dark span {
+  color: #f5f2ed !important;
+}
+.admin-light .storefront-hero-dark .hero-slogan {
+  color: #f59e0b !important;
+}
+
 /* Restraint barber-pole accent hairline (3px top accent on storefront hero only) */
 .barber-pole-accent {
   background: repeating-linear-gradient(

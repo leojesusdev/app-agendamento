@@ -30,9 +30,17 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${playfair.variable} ${jakarta.variable}`}
     >
-      <body className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] antialiased selection:bg-[#D97706]/30 selection:text-[var(--md-on-surface)]">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem("agendabarber_theme")==="light"){document.documentElement.classList.add("admin-light");}}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] antialiased transition-colors selection:bg-[#D97706]/30 selection:text-[var(--md-on-surface)]">
         {children}
       </body>
     </html>

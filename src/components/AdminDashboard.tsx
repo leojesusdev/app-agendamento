@@ -208,11 +208,15 @@ export default function AdminDashboard() {
   function toggleAdminTheme() {
     setAdminTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("admin-light", next === "light");
       try {
         window.localStorage.setItem("agendabarber_theme", next);
       } catch {
         // ignore
       }
+      window.dispatchEvent(
+        new CustomEvent("agendabarber-theme-change", { detail: next })
+      );
       return next;
     });
   }
