@@ -213,7 +213,7 @@ function SimulatorContent() {
         </div>
 
         {/* WhatsApp Chat Window */}
-        <div className="flex-1 bg-[#0B141A] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col min-h-[460px] shadow-2xl">
+        <div className="wa-chat-dark flex-1 bg-[#0B141A] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col min-h-[460px] shadow-2xl">
           {/* Chat Header */}
           <div className="bg-[#202C33] px-4 py-3 flex items-center gap-3 border-b border-zinc-800">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D97706] to-[#92400E] flex items-center justify-center">

@@ -27,12 +27,11 @@ import {
   CreditCard,
   Headphones,
   AlertTriangle,
-  Sun,
-  Moon,
 } from "lucide-react";
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
 import SupportTab from "@/components/SupportTab";
+import ThemeToggle from "@/components/ThemeToggle";
 import {
   validateBarberSchedule,
   validatePassword,
@@ -192,34 +191,6 @@ export default function AdminDashboard() {
   } | null>(null);
   const [confirmCancelApptId, setConfirmCancelApptId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [adminTheme, setAdminTheme] = useState<"dark" | "light">("dark");
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("agendabarber_theme");
-      if (saved === "light" || saved === "dark") {
-        setAdminTheme(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  function toggleAdminTheme() {
-    setAdminTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      document.documentElement.classList.toggle("admin-light", next === "light");
-      try {
-        window.localStorage.setItem("agendabarber_theme", next);
-      } catch {
-        // ignore
-      }
-      window.dispatchEvent(
-        new CustomEvent("agendabarber-theme-change", { detail: next })
-      );
-      return next;
-    });
-  }
 
   // Data
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -938,11 +909,7 @@ export default function AdminDashboard() {
 
   if (!authChecked) {
     return (
-      <div
-        className={`min-h-screen bg-[var(--md-bg)] flex flex-col items-center justify-center gap-3 ${
-          adminTheme === "light" ? "admin-light" : ""
-        }`}
-      >
+      <div className="min-h-screen bg-[var(--md-bg)] flex flex-col items-center justify-center gap-3">
         <div className="w-8 h-8 rounded-full border-2 border-[#D97706] border-t-transparent animate-spin" />
         <p className="text-sm text-[var(--md-on-surface-variant)]">
           Carregando painel...
@@ -953,30 +920,10 @@ export default function AdminDashboard() {
 
   if (!user) {
     return (
-      <div
-        className={`min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] flex items-center justify-center p-4 ${
-          adminTheme === "light" ? "admin-light" : ""
-        }`}
-      >
+      <div className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-[12px] p-7 shadow-2xl">
           <div className="flex justify-end mb-2">
-            <button
-              type="button"
-              onClick={toggleAdminTheme}
-              aria-label={
-                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-              }
-              title={
-                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-              }
-              className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container-high)] flex items-center justify-center text-[var(--md-on-surface)] transition"
-            >
-              {adminTheme === "dark" ? (
-                <Sun className="w-4 h-4 text-[var(--md-primary)]" />
-              ) : (
-                <Moon className="w-4 h-4 text-[var(--md-primary)]" />
-              )}
-            </button>
+            <ThemeToggle />
           </div>
           <div className="flex flex-col items-center text-center mb-6">
             <div className="w-14 h-14 rounded-[10px] bg-[var(--md-primary-container)] border border-[#D97706]/40 flex items-center justify-center mb-3 shadow-lg">
@@ -1184,11 +1131,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div
-      className={`min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] transition-colors ${
-        adminTheme === "light" ? "admin-light" : ""
-      }`}
-    >
+    <div className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)] transition-colors">
       {/* Header */}
       <header className="border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)] sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -1215,23 +1158,7 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleAdminTheme}
-              aria-label={
-                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-              }
-              title={
-                adminTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-              }
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] border border-[var(--md-outline-variant)] flex items-center justify-center transition"
-            >
-              {adminTheme === "dark" ? (
-                <Sun className="w-4 h-4 text-[var(--md-primary)]" />
-              ) : (
-                <Moon className="w-4 h-4 text-[var(--md-primary)]" />
-              )}
-            </button>
+            <ThemeToggle />
             {config?.slug && (
               <button
                 type="button"

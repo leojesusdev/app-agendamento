@@ -14,6 +14,7 @@
    MATERIAL DESIGN 3 — WARM GRAPHITE + AMBER/GOLD COLOR ROLES
    ============================================================ */
 :root {
+  color-scheme: dark;
   --md-bg: #161412;
   --md-surface: #1e1b18;
   --md-surface-container: #26221e;
@@ -36,14 +37,14 @@
   --md-error: #f87171;
   --md-error-container: rgba(239, 68, 68, 0.16);
 
-  /* Tighter radii than stock Google M3 for masculine barbershop identity */
   --md-radius-sm: 6px;
   --md-radius-md: 10px;
   --md-radius-lg: 14px;
 }
 
-/* Light Theme (Admin Panel toggleable) */
-.admin-light {
+/* Light Theme (global single source of truth on html.admin-light) */
+html.admin-light {
+  color-scheme: light;
   --md-bg: #f6f3ee;
   --md-surface: #ffffff;
   --md-surface-container: #ffffff;
@@ -73,7 +74,6 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.55;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -82,12 +82,12 @@ h1, h2, h3, .font-serif {
   letter-spacing: -0.01em;
 }
 
-/* Números alinhados e fáceis de ler em preços, horários e dashboard */
+/* Números alinhados em preços, horários e tabelas */
 table, .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Garante tamanho mínimo legível em telas mobile/tablet (sem micro-texto de 10px/11px) */
+/* Tamanho mínimo legível em mobile/tablet */
 .text-\[10px\],
 .text-\[11px\] {
   font-size: 0.78rem !important;
@@ -99,7 +99,7 @@ table, .tabular-nums {
   line-height: 1.25rem;
 }
 
-/* Accessible keyboard focus ring across all interactive elements */
+/* Foco visível para navegação por teclado */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -109,7 +109,7 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Subtle barbershop craft texture (used sparingly ONLY on public client storefront) */
+/* Textura sutil apenas na vitrine do cliente */
 .barber-grain-surface {
   background-color: var(--md-bg);
   background-image:
@@ -118,23 +118,13 @@ textarea:focus-visible {
   background-size: 20px 20px, 100% 100%;
 }
 
-.admin-light .barber-grain-surface {
+html.admin-light .barber-grain-surface {
   background-color: var(--md-bg);
   background-image: radial-gradient(rgba(180, 83, 9, 0.05) 1px, transparent 0);
   background-size: 20px 20px;
 }
 
-/* Keep hero banner text crisp over the dark photo scrim even in light mode */
-.admin-light .storefront-hero-dark,
-.admin-light .storefront-hero-dark h1,
-.admin-light .storefront-hero-dark span {
-  color: #f5f2ed !important;
-}
-.admin-light .storefront-hero-dark .hero-slogan {
-  color: #f59e0b !important;
-}
-
-/* Restraint barber-pole accent hairline (3px top accent on storefront hero only) */
+/* Filete sutil de poste de barbeiro (3px) */
 .barber-pole-accent {
   background: repeating-linear-gradient(
     -45deg,
@@ -148,131 +138,156 @@ textarea:focus-visible {
 }
 
 /* ============================================================
-   ADMIN PANEL LIGHT MODE — WCAG AA OVERRIDES FOR ALL TABS
+   GLOBAL LIGHT MODE — CONSISTENT HIGH-CONTRAST SURFACES
    ============================================================ */
-.admin-light {
+html.admin-light body {
   background-color: var(--md-bg) !important;
   color: var(--md-on-surface) !important;
 }
 
-.admin-light .bg-\[\#121212\],
-.admin-light .bg-\[\#121212\]\/80,
-.admin-light .bg-\[\#121212\]\/50,
-.admin-light .bg-zinc-950,
-.admin-light .bg-zinc-950\/90 {
+/* Page canvases */
+html.admin-light [class*="bg-[#121212]"],
+html.admin-light [class*="bg-zinc-950"] {
   background-color: #f6f3ee !important;
   color: #1c1917 !important;
 }
 
-.admin-light .bg-\[\#18181B\],
-.admin-light .bg-\[\#18181B\]\/95,
-.admin-light .bg-\[\#18181B\]\/90,
-.admin-light .bg-zinc-900,
-.admin-light .bg-zinc-900\/50 {
+/* Primary & elevated cards */
+html.admin-light [class*="bg-[#18181B]"],
+html.admin-light [class*="bg-[#27272A]"],
+html.admin-light [class*="bg-[#1A1A1D]"],
+html.admin-light [class*="bg-zinc-900"] {
   background-color: #ffffff !important;
   color: #1c1917 !important;
 }
 
-.admin-light .bg-\[\#27272A\],
-.admin-light .bg-\[\#27272A\]\/60,
-.admin-light .bg-\[\#27272A\]\/70,
-.admin-light .bg-\[\#27272A\]\/50 {
-  background-color: #ffffff !important;
-  color: #1c1917 !important;
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
-}
-
-.admin-light .bg-zinc-800,
-.admin-light .bg-zinc-800\/80 {
+/* Secondary / subtle containers */
+html.admin-light [class*="bg-zinc-800"] {
   background-color: #eee9e1 !important;
   color: #1c1917 !important;
 }
 
-.admin-light .border-zinc-800,
-.admin-light .border-zinc-800\/80,
-.admin-light .border-zinc-700,
-.admin-light .border-zinc-700\/80,
-.admin-light .border-zinc-700\/70 {
+/* Semantic banners in light mode */
+html.admin-light [class*="bg-sky-950"] {
+  background-color: #e0f2fe !important;
+  color: #0c4a6e !important;
+}
+html.admin-light [class*="bg-amber-950"] {
+  background-color: #fef3c7 !important;
+  color: #78350f !important;
+}
+html.admin-light [class*="bg-red-950"] {
+  background-color: #fee2e2 !important;
+  color: #7f1d1d !important;
+}
+html.admin-light [class*="bg-emerald-950"] {
+  background-color: #d1fae5 !important;
+  color: #064e3b !important;
+}
+
+/* Borders */
+html.admin-light [class*="border-zinc-800"],
+html.admin-light [class*="border-zinc-700"] {
   border-color: #d6cec4 !important;
 }
 
-.admin-light .text-\[\#F4F4F5\],
-.admin-light .text-white,
-.admin-light .text-zinc-100,
-.admin-light .text-zinc-200 {
+/* Text colors in light mode */
+html.admin-light .text-\[\#F4F4F5\],
+html.admin-light .text-white,
+html.admin-light .text-zinc-100,
+html.admin-light .text-zinc-200 {
   color: #1c1917 !important;
 }
 
-.admin-light .text-zinc-300,
-.admin-light .text-zinc-400,
-.admin-light .text-zinc-500 {
+html.admin-light .text-zinc-300,
+html.admin-light .text-zinc-400,
+html.admin-light .text-zinc-500 {
   color: #524b43 !important;
 }
 
-.admin-light .text-\[\#D97706\],
-.admin-light .text-amber-300,
-.admin-light .text-amber-400 {
+html.admin-light .text-\[\#D97706\],
+html.admin-light .text-amber-300,
+html.admin-light .text-amber-400 {
   color: #b45309 !important;
 }
 
-.admin-light .text-emerald-300,
-.admin-light .text-emerald-400 {
-  color: #047857 !important;
-}
-
-.admin-light .text-red-300,
-.admin-light .text-red-400 {
-  color: #b91c1c !important;
-}
-
-.admin-light .text-sky-100,
-.admin-light .text-sky-200,
-.admin-light .text-sky-300 {
-  color: #075985 !important;
-}
-
-.admin-light .bg-sky-950\/60 {
-  background-color: #e0f2fe !important;
-}
-
-.admin-light .bg-amber-950\/60 {
-  background-color: #fef3c7 !important;
-}
-
-.admin-light .text-amber-100,
-.admin-light .text-amber-200 {
+html.admin-light .text-amber-100,
+html.admin-light .text-amber-200 {
   color: #78350f !important;
 }
 
-.admin-light .bg-red-950\/70 {
-  background-color: #fee2e2 !important;
+html.admin-light .text-emerald-200,
+html.admin-light .text-emerald-300,
+html.admin-light .text-emerald-400 {
+  color: #047857 !important;
 }
 
-.admin-light .text-red-100,
-.admin-light .text-red-200 {
-  color: #7f1d1d !important;
+html.admin-light .text-red-100,
+html.admin-light .text-red-200,
+html.admin-light .text-red-300,
+html.admin-light .text-red-400 {
+  color: #b91c1c !important;
 }
 
-/* Preserve white text on solid primary/error/success buttons in light mode */
-.admin-light .bg-\[\#D97706\],
-.admin-light .bg-red-600,
-.admin-light .bg-emerald-600 {
-  color: #ffffff !important;
+html.admin-light .text-sky-100,
+html.admin-light .text-sky-200,
+html.admin-light .text-sky-300 {
+  color: #075985 !important;
 }
 
-.admin-light input,
-.admin-light select,
-.admin-light textarea {
+/* Inputs in light mode */
+html.admin-light input,
+html.admin-light select,
+html.admin-light textarea {
   background-color: #ffffff !important;
   color: #1c1917 !important;
   border-color: #c6bdb2 !important;
 }
 
-/* Improve contrast of muted zinc-500 on dark backgrounds (WCAG AA) */
-.text-zinc-500 {
+/* Solid action buttons keep crisp contrast in light mode */
+html.admin-light .bg-\[\#D97706\],
+html.admin-light .bg-red-600,
+html.admin-light .bg-emerald-600 {
+  color: #ffffff !important;
+}
+html.admin-light .bg-amber-500 {
+  background-color: #b45309 !important;
+  color: #ffffff !important;
+}
+html.admin-light .bg-sky-500 {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+
+/* Storefront Hero photo banner stays dark-scrimmed with crisp light text in BOTH themes */
+html.admin-light .storefront-hero-dark {
+  background-color: #1e1b18 !important;
+}
+html.admin-light .storefront-hero-dark,
+html.admin-light .storefront-hero-dark h1,
+html.admin-light .storefront-hero-dark span {
+  color: #f5f2ed !important;
+}
+html.admin-light .storefront-hero-dark .hero-slogan {
+  color: #f59e0b !important;
+}
+
+/* WhatsApp Simulator chat window stays authentic WhatsApp dark style in both themes */
+html.admin-light .wa-chat-dark,
+html.admin-light .wa-chat-dark * {
+  color: #e9edef;
+}
+html.admin-light .wa-chat-dark input {
+  background-color: #2a3942 !important;
+  color: #e9edef !important;
+  border-color: #3b4a54 !important;
+}
+
+/* WCAG AA contrast for muted text on dark mode */
+html:not(.admin-light) .text-zinc-500 {
   color: #a8a095;
 }
-.text-zinc-400 {
+html:not(.admin-light) .text-zinc-400 {
   color: #c4bcb2;
 }
 
