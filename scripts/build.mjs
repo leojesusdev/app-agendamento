@@ -23,8 +23,7 @@ if (isDirectPostgres || fallbackPostgres) {
 
   console.log("\n[build] PostgreSQL detectado — sincronizando schema e seed...");
 
-  // Detecta se o banco ainda está no schema legado (barbearia única com tabela BarbershopConfig)
-  // para fazer a migração única para o schema SaaS multi-tenant sem afetar deploys futuros.
+  // Detecta se o banco ainda está no schema legado (barbearia única) usando information_schema
   let isLegacySingleTenant = false;
   try {
     const { PrismaClient } = await import("@prisma/client");
@@ -33,9 +32,12 @@ if (isDirectPostgres || fallbackPostgres) {
     });
     try {
       const rows = await prisma.$queryRawUnsafe(
-        `SELECT to_regclass('public."BarbershopConfig"') AS tbl`
+        `SELECT table_name::text AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('BarbershopConfig', 'Barbershop', 'Barber')`
       );
-      isLegacySingleTenant = Boolean(rows?.[0]?.tbl);
+      const names = new Set((rows || []).map((r) => r.name));
+      isLegacySingleTenant =
+        names.has("BarbershopConfig") ||
+        (names.has("Barber") && !names.has("Barbershop"));
     } finally {
       await prisma.$disconnect();
     }
@@ -45,7 +47,7 @@ if (isDirectPostgres || fallbackPostgres) {
 
   if (isLegacySingleTenant) {
     console.log(
-      "\n[build] Schema legado (barbearia única) detectado — recriando tabelas no formato SaaS multi-tenant..."
+      "\n[build] Schema legado (barbearia única) detectado — migrando banco para SaaS multi-tenant..."
     );
     run("npx prisma db push --force-reset --accept-data-loss", dbEnv);
   } else {
