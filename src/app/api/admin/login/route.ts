@@ -16,7 +16,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.adminUser.findUnique({ where: { email } });
+    const user = await prisma.adminUser.findUnique({
+      where: { email },
+      include: {
+        barbershop: {
+          select: { id: true, name: true, slug: true },
+        },
+      },
+    });
     if (!user) {
       return NextResponse.json(
         { error: "Credenciais inválidas." },
@@ -36,10 +43,19 @@ export async function POST(req: NextRequest) {
       id: user.id,
       email: user.email,
       name: user.name,
+      role: user.role,
+      barbershopId: user.barbershopId,
     });
 
     const res = NextResponse.json({
-      user: { id: user.id, email: user.email, name: user.name },
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        barbershopId: user.barbershopId,
+        barbershop: user.barbershop,
+      },
     });
 
     res.cookies.set(ADMIN_COOKIE_NAME, token, {

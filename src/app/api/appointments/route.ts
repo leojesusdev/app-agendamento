@@ -8,7 +8,8 @@ import {
   timeToMinutes,
 } from "@/lib/schedule";
 import { generateManageToken, verifyBookingToken } from "@/lib/tokens";
-import { getAppBaseUrl, sendAppointmentConfirmation } from "@/lib/whatsapp";
+import { sendAppointmentConfirmation } from "@/lib/whatsapp";
+import { requireActiveSubscription } from "@/lib/subscription";
 
 export async function POST(req: NextRequest) {
   try {
@@ -51,7 +52,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!barberId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(startTime)) {
+    if (
+      !barberId ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !/^\d{2}:\d{2}$/.test(startTime)
+    ) {
       return NextResponse.json(
         { error: "Selecione profissional, data e horário válidos." },
         { status: 400 }
@@ -65,29 +70,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [config, barber, services, existingAppointments, blocks] =
-      await Promise.all([
-        prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
-        prisma.barber.findUnique({ where: { id: barberId } }),
-        prisma.service.findMany({
-          where: { id: { in: serviceIds }, active: true },
-        }),
-        prisma.appointment.findMany({
-          where: { barberId, date, status: { not: "CANCELED" } },
-          select: { id: true, startTime: true, endTime: true },
-        }),
-        prisma.barberBlock.findMany({
-          where: { barberId, date },
-          select: { startTime: true, endTime: true },
-        }),
-      ]);
+    const barber = await prisma.barber.findUnique({
+      where: { id: barberId },
+      include: { barbershop: true },
+    });
 
-    if (!config || !barber || !barber.active) {
+    if (!barber || !barber.active || !barber.barbershop) {
       return NextResponse.json(
         { error: "Profissional indisponível." },
         { status: 404 }
       );
     }
+
+    const barbershop = barber.barbershop;
+
+    const blockedRes = await requireActiveSubscription(barbershop.id);
+    if (blockedRes) return blockedRes;
+
+    const [services, existingAppointments, blocks] = await Promise.all([
+      prisma.service.findMany({
+        where: {
+          id: { in: serviceIds },
+          barbershopId: barbershop.id,
+          active: true,
+        },
+      }),
+      prisma.appointment.findMany({
+        where: { barberId, date, status: { not: "CANCELED" } },
+        select: { id: true, startTime: true, endTime: true },
+      }),
+      prisma.barberBlock.findMany({
+        where: { barberId, date },
+        select: { startTime: true, endTime: true },
+      }),
+    ]);
 
     if (services.length !== serviceIds.length) {
       return NextResponse.json(
@@ -106,8 +122,8 @@ export async function POST(req: NextRequest) {
     const availability = getAvailableSlots({
       date,
       totalDurationMin,
-      slotDurationMin: config.slotDurationMin,
-      openingHours: parseOpeningHours(config.openingHoursJson),
+      slotDurationMin: barbershop.slotDurationMin,
+      openingHours: parseOpeningHours(barbershop.openingHoursJson),
       barber,
       existingAppointments,
       blocks,
@@ -128,6 +144,7 @@ export async function POST(req: NextRequest) {
 
     const appointment = await prisma.appointment.create({
       data: {
+        barbershopId: barbershop.id,
         manageToken,
         customerName,
         customerPhone,
@@ -158,9 +175,9 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const baseUrl = getAppBaseUrl(req.url);
-
     await sendAppointmentConfirmation({
+      barbershopId: barbershop.id,
+      barbershopSlug: barbershop.slug,
       customerName: appointment.customerName,
       customerPhone: appointment.customerPhone,
       barberName: appointment.barber.name,
@@ -171,10 +188,10 @@ export async function POST(req: NextRequest) {
       totalDurationMin: appointment.totalDurationMin,
       services: appointment.services,
       manageToken: appointment.manageToken,
-      barbershopName: config.name,
-      barbershopAddress: config.address,
-      cancelNoticeHours: config.cancelNoticeHours,
-      baseUrl,
+      barbershopName: barbershop.name,
+      barbershopAddress: barbershop.address,
+      cancelNoticeHours: barbershop.cancelNoticeHours,
+      requestUrl: req.url,
     });
 
     return NextResponse.json(

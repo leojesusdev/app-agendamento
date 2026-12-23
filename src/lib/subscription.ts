@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { getCurrentMinutesBR, getTodayDateBR } from "./schedule";
 
-export type SubscriptionStatus = "ACTIVE" | "GRACE_PERIOD" | "BLOCKED";
+export type SubscriptionStatus = "TRIAL" | "ACTIVE" | "GRACE_PERIOD" | "BLOCKED";
 
 export function addDaysToDateStr(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -20,12 +20,16 @@ export function diffCalendarDays(fromDateStr: string, toDateStr: string): number
 
 export interface EvaluatedSubscription {
   id: string;
+  barbershopId: string;
   planName: string;
   amountCents: number;
   graceDays: number;
+  trialEndsAt: string | null;
   nextDueDate: string;
   lastPaidAt: Date | null;
   status: SubscriptionStatus;
+  isTrial: boolean;
+  trialDaysRemaining: number;
   daysOverdue: number;
   daysUntilDue: number;
   graceDaysRemaining: number;
@@ -36,9 +40,11 @@ export interface EvaluatedSubscription {
 export function evaluateSubscriptionStatus(
   sub: {
     id: string;
+    barbershopId: string;
     planName: string;
     amountCents: number;
     graceDays: number;
+    trialEndsAt: string | null;
     nextDueDate: string;
     lastPaidAt: Date | null;
   },
@@ -46,12 +52,48 @@ export function evaluateSubscriptionStatus(
 ): EvaluatedSubscription {
   const today = todayOverride || getTodayDateBR();
   const daysOverdue = diffCalendarDays(sub.nextDueDate, today);
+
+  // If never paid and has a trialEndsAt:
+  // During the 14-day trial -> TRIAL (unlocked).
+  // After trial ends without payment -> BLOCKED immediately (no extra grace period on trial).
+  const isNeverPaidTrial = !sub.lastPaidAt && Boolean(sub.trialEndsAt);
+
+  if (isNeverPaidTrial && sub.trialEndsAt) {
+    const trialDaysRemaining = diffCalendarDays(today, sub.trialEndsAt);
+    if (trialDaysRemaining >= 0) {
+      return {
+        ...sub,
+        status: "TRIAL",
+        isTrial: true,
+        trialDaysRemaining,
+        daysOverdue: 0,
+        daysUntilDue: trialDaysRemaining,
+        graceDaysRemaining: 0,
+        blockDate: addDaysToDateStr(sub.trialEndsAt, 1),
+        isBlocked: false,
+      };
+    }
+    return {
+      ...sub,
+      status: "BLOCKED",
+      isTrial: false,
+      trialDaysRemaining: 0,
+      daysOverdue: Math.abs(trialDaysRemaining),
+      daysUntilDue: 0,
+      graceDaysRemaining: 0,
+      blockDate: addDaysToDateStr(sub.trialEndsAt, 1),
+      isBlocked: true,
+    };
+  }
+
   const blockDate = addDaysToDateStr(sub.nextDueDate, sub.graceDays + 1);
 
   if (daysOverdue <= 0) {
     return {
       ...sub,
       status: "ACTIVE",
+      isTrial: false,
+      trialDaysRemaining: 0,
       daysOverdue: 0,
       daysUntilDue: Math.abs(daysOverdue),
       graceDaysRemaining: sub.graceDays,
@@ -64,6 +106,8 @@ export function evaluateSubscriptionStatus(
     return {
       ...sub,
       status: "GRACE_PERIOD",
+      isTrial: false,
+      trialDaysRemaining: 0,
       daysOverdue,
       daysUntilDue: 0,
       graceDaysRemaining: sub.graceDays - daysOverdue,
@@ -75,6 +119,8 @@ export function evaluateSubscriptionStatus(
   return {
     ...sub,
     status: "BLOCKED",
+    isTrial: false,
+    trialDaysRemaining: 0,
     daysOverdue,
     daysUntilDue: 0,
     graceDaysRemaining: 0,
@@ -83,36 +129,55 @@ export function evaluateSubscriptionStatus(
   };
 }
 
-export async function getOrCreateSubscription() {
-  let sub = await prisma.subscription.findUnique({ where: { id: "default" } });
+export async function getOrCreateSubscription(barbershopId: string) {
+  let sub = await prisma.subscription.findUnique({ where: { barbershopId } });
   if (!sub) {
-    const dueStr = addDaysToDateStr(getTodayDateBR(), 30);
+    const trialEnd = addDaysToDateStr(getTodayDateBR(), 14);
     sub = await prisma.subscription.create({
       data: {
-        id: "default",
+        barbershopId,
         planName: "Plano Mensal Completo",
         amountCents: 4999,
         graceDays: 5,
-        nextDueDate: dueStr,
-        lastPaidAt: new Date(),
+        trialEndsAt: trialEnd,
+        nextDueDate: trialEnd,
+        lastPaidAt: null,
       },
     });
   }
   return sub;
 }
 
-export async function getEvaluatedSubscription(): Promise<EvaluatedSubscription> {
-  const sub = await getOrCreateSubscription();
+export async function getEvaluatedSubscription(
+  barbershopId: string
+): Promise<EvaluatedSubscription> {
+  const sub = await getOrCreateSubscription(barbershopId);
   return evaluateSubscriptionStatus(sub);
 }
 
-export async function requireActiveSubscription(): Promise<NextResponse | null> {
-  const evaluated = await getEvaluatedSubscription();
+export async function requireActiveSubscription(
+  barbershopId: string
+): Promise<NextResponse | null> {
+  const barbershop = await prisma.barbershop.findUnique({
+    where: { id: barbershopId },
+    select: { active: true },
+  });
+  if (!barbershop || !barbershop.active) {
+    return NextResponse.json(
+      {
+        error: "Esta barbearia está temporariamente desativada pela plataforma.",
+        code: "BARBERSHOP_INACTIVE",
+      },
+      { status: 403 }
+    );
+  }
+
+  const evaluated = await getEvaluatedSubscription(barbershopId);
   if (evaluated.isBlocked) {
     return NextResponse.json(
       {
         error:
-          "Assinatura bloqueada por falta de pagamento após o prazo de 5 dias de tolerância. Regularize na aba Assinatura para liberar o painel.",
+          "Período de teste encerrado ou assinatura bloqueada por falta de pagamento. Regularize na aba Assinatura para liberar o painel.",
         code: "SUBSCRIPTION_BLOCKED",
       },
       { status: 402 }
@@ -124,13 +189,17 @@ export async function requireActiveSubscription(): Promise<NextResponse | null> 
 export async function approveSubscriptionPayment(paymentId: string) {
   const payment = await prisma.subscriptionPayment.findUnique({
     where: { id: paymentId },
+    include: { subscription: true },
   });
   if (!payment) return null;
   if (payment.status === "APPROVED") {
-    return { payment, subscription: await getEvaluatedSubscription() };
+    return {
+      payment,
+      subscription: evaluateSubscriptionStatus(payment.subscription),
+    };
   }
 
-  const sub = await getOrCreateSubscription();
+  const sub = payment.subscription;
   const today = getTodayDateBR();
   const baseDate = sub.nextDueDate > today ? sub.nextDueDate : today;
   const newNextDueDate = addDaysToDateStr(baseDate, 30);
@@ -144,7 +213,7 @@ export async function approveSubscriptionPayment(paymentId: string) {
       },
     }),
     prisma.subscription.update({
-      where: { id: "default" },
+      where: { id: sub.id },
       data: {
         nextDueDate: newNextDueDate,
         lastPaidAt: new Date(),
@@ -187,7 +256,7 @@ export function getSupportInfo() {
     /\D/g,
     ""
   );
-  const email = process.env.SUPPORT_EMAIL || "suporte@navalhaebrasa.com.br";
+  const email = process.env.SUPPORT_EMAIL || "suporte@agendabarber.com.br";
 
   return {
     whatsapp,

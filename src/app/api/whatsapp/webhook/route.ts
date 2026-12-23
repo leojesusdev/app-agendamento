@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAppBaseUrl, handleInboundWhatsAppMessage } from "@/lib/whatsapp";
+import { prisma } from "@/lib/prisma";
+import { handleInboundWhatsAppMessage } from "@/lib/whatsapp";
+import { extractSubdomainFromHost } from "@/lib/tenant";
 
 // Meta WhatsApp Cloud API webhook verification
 export async function GET(req: NextRequest) {
@@ -7,7 +9,7 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
   const expectedToken =
-    process.env.META_WHATSAPP_VERIFY_TOKEN || "navalha-e-brasa-verify";
+    process.env.META_WHATSAPP_VERIFY_TOKEN || "agendabarber-verify";
 
   if (mode === "subscribe" && token === expectedToken && challenge) {
     return new NextResponse(challenge, { status: 200 });
@@ -16,21 +18,20 @@ export async function GET(req: NextRequest) {
 }
 
 // Handles inbound messages from Meta Cloud API, Evolution API, or generic payloads
+// Identify barbershop via ?slug=..., subdomain, Evolution `instance`, or Meta `phone_number_id`
 export async function POST(req: NextRequest) {
   try {
     const payload = await req.json();
     let phone = "";
     let text = "";
 
-    // 1. Meta WhatsApp Cloud API format
-    const metaMsg =
-      payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    const metaValue = payload?.entry?.[0]?.changes?.[0]?.value;
+    const metaMsg = metaValue?.messages?.[0];
     if (metaMsg?.from) {
       phone = String(metaMsg.from);
       text = String(metaMsg.text?.body || "Olá");
     }
 
-    // 2. Evolution API format (MESSAGES_UPSERT)
     if (!phone && payload?.data?.key?.remoteJid && !payload?.data?.key?.fromMe) {
       phone = String(payload.data.key.remoteJid).replace(/@.*$/, "");
       text = String(
@@ -40,7 +41,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Generic / direct webhook format
     if (!phone && payload?.phone) {
       phone = String(payload.phone);
       text = String(payload.text || "Olá");
@@ -50,14 +50,50 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ignored: true });
     }
 
+    // Resolve barbershop
+    const slug = (
+      req.nextUrl.searchParams.get("slug") ||
+      extractSubdomainFromHost(req.headers.get("host")) ||
+      ""
+    )
+      .toLowerCase()
+      .trim();
+
+    let barbershop = slug
+      ? await prisma.barbershop.findUnique({ where: { slug } })
+      : null;
+
+    if (!barbershop && payload?.instance) {
+      barbershop = await prisma.barbershop.findFirst({
+        where: { whatsappInstance: String(payload.instance) },
+      });
+    }
+
+    if (!barbershop && metaValue?.metadata?.phone_number_id) {
+      barbershop = await prisma.barbershop.findFirst({
+        where: {
+          whatsappMetaPhoneId: String(metaValue.metadata.phone_number_id),
+        },
+      });
+    }
+
+    if (!barbershop) {
+      return NextResponse.json(
+        { error: "Barbearia não identificada para este webhook." },
+        { status: 404 }
+      );
+    }
+
     const result = await handleInboundWhatsAppMessage({
+      barbershopId: barbershop.id,
       phone,
       text,
-      baseUrl: getAppBaseUrl(req.url),
+      requestUrl: req.url,
     });
 
     return NextResponse.json({
       ok: true,
+      barbershop: barbershop.slug,
       bookingUrl: result.bookingUrl,
     });
   } catch (error) {

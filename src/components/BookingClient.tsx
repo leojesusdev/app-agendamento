@@ -147,7 +147,7 @@ function buildNextDays(count: number, openingHours?: Record<string, OpeningDay>)
   return days;
 }
 
-export default function BookingClient() {
+export default function BookingClient({ slug }: { slug?: string } = {}) {
   const searchParams = useSearchParams();
   const bookingToken = searchParams.get("t") || "";
 
@@ -181,12 +181,17 @@ export default function BookingClient() {
     async function load() {
       setLoading(true);
       try {
-        const url = bookingToken
-          ? `/api/bootstrap?t=${encodeURIComponent(bookingToken)}`
-          : "/api/bootstrap";
+        const qs = new URLSearchParams();
+        if (slug) qs.set("slug", slug);
+        if (bookingToken) qs.set("t", bookingToken);
+        const url = qs.toString() ? `/api/bootstrap?${qs.toString()}` : "/api/bootstrap";
         const res = await fetch(url);
         const data = await res.json();
         if (!active) return;
+        if (!res.ok) {
+          setErrorMsg(data.error || "Barbearia indisponível no momento.");
+          return;
+        }
         setConfig(data.config);
         setBarbers(data.barbers || []);
         setServices(data.services || []);
@@ -207,7 +212,7 @@ export default function BookingClient() {
     return () => {
       active = false;
     };
-  }, [bookingToken]);
+  }, [bookingToken, slug]);
 
   const selectedServices = useMemo(
     () => services.filter((s) => selectedServiceIds.includes(s.id)),

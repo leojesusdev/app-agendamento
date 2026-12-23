@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/tokens";
+import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
 import {
   formatDateBR,
@@ -42,11 +42,11 @@ function computeApptNet(appt: {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const blocked = await requireActiveSubscription();
+  const blocked = await requireActiveSubscription(session.barbershopId);
   if (blocked) return blocked;
 
   try {
@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
     const date = req.nextUrl.searchParams.get("date") || ""; // optional YYYY-MM-DD
 
     const allAppointments = await prisma.appointment.findMany({
+      where: { barbershopId: session.barbershopId },
       include: {
         barber: {
           select: {

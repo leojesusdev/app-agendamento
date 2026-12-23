@@ -7,7 +7,7 @@ import {
   parseOpeningHours,
   timeToMinutes,
 } from "@/lib/schedule";
-import { getAppBaseUrl, sendAppointmentConfirmation } from "@/lib/whatsapp";
+import { sendAppointmentConfirmation } from "@/lib/whatsapp";
 
 export async function POST(
   req: NextRequest,
@@ -27,20 +27,19 @@ export async function POST(
       );
     }
 
-    const [appointment, config] = await Promise.all([
-      prisma.appointment.findUnique({
-        where: { manageToken: token },
-        include: { barber: true, services: true },
-      }),
-      prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
-    ]);
+    const appointment = await prisma.appointment.findUnique({
+      where: { manageToken: token },
+      include: { barber: true, services: true, barbershop: true },
+    });
 
-    if (!appointment || !config) {
+    if (!appointment || !appointment.barbershop) {
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
       );
     }
+
+    const barbershop = appointment.barbershop;
 
     if (appointment.status !== "CONFIRMED") {
       return NextResponse.json(
@@ -52,13 +51,13 @@ export async function POST(
     const mod = canModifyAppointment(
       appointment.date,
       appointment.startTime,
-      config.cancelNoticeHours
+      barbershop.cancelNoticeHours
     );
 
     if (!mod.allowed) {
       return NextResponse.json(
         {
-          error: `Reagendamentos pelo aplicativo são permitidos com até ${config.cancelNoticeHours}h de antecedência.`,
+          error: `Reagendamentos pelo aplicativo são permitidos com até ${barbershop.cancelNoticeHours}h de antecedência.`,
         },
         { status: 400 }
       );
@@ -67,7 +66,9 @@ export async function POST(
     const barberId = requestedBarberId || appointment.barberId;
 
     const [barber, existingAppointments, blocks] = await Promise.all([
-      prisma.barber.findUnique({ where: { id: barberId } }),
+      prisma.barber.findFirst({
+        where: { id: barberId, barbershopId: barbershop.id },
+      }),
       prisma.appointment.findMany({
         where: { barberId, date, status: { not: "CANCELED" } },
         select: { id: true, startTime: true, endTime: true },
@@ -88,8 +89,8 @@ export async function POST(
     const availability = getAvailableSlots({
       date,
       totalDurationMin: appointment.totalDurationMin,
-      slotDurationMin: config.slotDurationMin,
-      openingHours: parseOpeningHours(config.openingHoursJson),
+      slotDurationMin: barbershop.slotDurationMin,
+      openingHours: parseOpeningHours(barbershop.openingHoursJson),
       barber,
       existingAppointments,
       blocks,
@@ -119,6 +120,8 @@ export async function POST(
     });
 
     await sendAppointmentConfirmation({
+      barbershopId: barbershop.id,
+      barbershopSlug: barbershop.slug,
       customerName: updated.customerName,
       customerPhone: updated.customerPhone,
       barberName: updated.barber.name,
@@ -129,10 +132,10 @@ export async function POST(
       totalDurationMin: updated.totalDurationMin,
       services: updated.services,
       manageToken: updated.manageToken,
-      barbershopName: config.name,
-      barbershopAddress: config.address,
-      cancelNoticeHours: config.cancelNoticeHours,
-      baseUrl: getAppBaseUrl(req.url),
+      barbershopName: barbershop.name,
+      barbershopAddress: barbershop.address,
+      cancelNoticeHours: barbershop.cancelNoticeHours,
+      requestUrl: req.url,
       isReschedule: true,
     });
 

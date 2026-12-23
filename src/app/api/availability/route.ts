@@ -19,9 +19,11 @@ export async function GET(req: NextRequest) {
 
     const totalDurationMin = Math.max(30, Number(durationMinParam) || 30);
 
-    const [config, barber, existingAppointments, blocks] = await Promise.all([
-      prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
-      prisma.barber.findUnique({ where: { id: barberId } }),
+    const [barber, existingAppointments, blocks] = await Promise.all([
+      prisma.barber.findUnique({
+        where: { id: barberId },
+        include: { barbershop: true },
+      }),
       prisma.appointment.findMany({
         where: {
           barberId,
@@ -36,7 +38,7 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    if (!config || !barber || !barber.active) {
+    if (!barber || !barber.active || !barber.barbershop) {
       return NextResponse.json(
         { error: "Profissional ou configuração não encontrados." },
         { status: 404 }
@@ -46,8 +48,8 @@ export async function GET(req: NextRequest) {
     const result = getAvailableSlots({
       date,
       totalDurationMin,
-      slotDurationMin: config.slotDurationMin,
-      openingHours: parseOpeningHours(config.openingHoursJson),
+      slotDurationMin: barber.barbershop.slotDurationMin,
+      openingHours: parseOpeningHours(barber.barbershop.openingHoursJson),
       barber,
       existingAppointments,
       blocks,

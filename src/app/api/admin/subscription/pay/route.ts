@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/tokens";
+import { getOwnerSession } from "@/lib/tokens";
 import {
   approveSubscriptionPayment,
   getEvaluatedSubscription,
@@ -13,17 +13,22 @@ import {
 import { getAppBaseUrl } from "@/lib/whatsapp";
 
 export async function POST(req: NextRequest) {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
   try {
     const body = await req.json();
-    const method = String(body.method || "PIX").toUpperCase() as PaymentMethodType;
+    const method = String(
+      body.method || "PIX"
+    ).toUpperCase() as PaymentMethodType;
     if (!["PIX", "CREDIT_CARD", "DEBIT_CARD"].includes(method)) {
       return NextResponse.json(
-        { error: "Forma de pagamento inválida. Use PIX, CREDIT_CARD ou DEBIT_CARD." },
+        {
+          error:
+            "Forma de pagamento inválida. Use PIX, CREDIT_CARD ou DEBIT_CARD.",
+        },
         { status: 400 }
       );
     }
@@ -40,9 +45,8 @@ export async function POST(req: NextRequest) {
       : "";
     const cardLastFour = rawCardNumber ? rawCardNumber.slice(-4) : undefined;
 
-    const sub = await getOrCreateSubscription();
+    const sub = await getOrCreateSubscription(session.barbershopId);
 
-    // Create initial pending payment record to get a stable internal ID as externalReference
     const draft = await prisma.subscriptionPayment.create({
       data: {
         subscriptionId: sub.id,
@@ -100,7 +104,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       payment: updated,
-      subscription: await getEvaluatedSubscription(),
+      subscription: await getEvaluatedSubscription(session.barbershopId),
       approved: false,
     });
   } catch (error) {

@@ -69,11 +69,15 @@ export function generateManageToken(): string {
   return crypto.randomBytes(18).toString("base64url");
 }
 
+export type AdminRole = "OWNER" | "SUPER_ADMIN";
+
 export interface AdminSessionPayload {
   type: "admin";
   userId: string;
   email: string;
   name: string;
+  role: AdminRole;
+  barbershopId: string | null;
   exp: number;
 }
 
@@ -81,12 +85,16 @@ export function signAdminSession(user: {
   id: string;
   email: string;
   name: string;
+  role: string;
+  barbershopId: string | null;
 }): string {
   return signPayload({
     type: "admin",
     userId: user.id,
     email: user.email,
     name: user.name,
+    role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER",
+    barbershopId: user.barbershopId,
     exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
   });
 }
@@ -102,4 +110,18 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyAdminSession(token);
+}
+
+export async function getOwnerSession(): Promise<
+  (AdminSessionPayload & { barbershopId: string }) | null
+> {
+  const session = await getAdminSession();
+  if (!session || !session.barbershopId) return null;
+  return session as AdminSessionPayload & { barbershopId: string };
+}
+
+export async function getSuperAdminSession(): Promise<AdminSessionPayload | null> {
+  const session = await getAdminSession();
+  if (!session || session.role !== "SUPER_ADMIN") return null;
+  return session;
 }

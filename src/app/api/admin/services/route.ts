@@ -1,28 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/tokens";
+import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
 
 export async function GET() {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const blocked = await requireActiveSubscription();
+  const blocked = await requireActiveSubscription(session.barbershopId);
   if (blocked) return blocked;
 
   const services = await prisma.service.findMany({
+    where: { barbershopId: session.barbershopId },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
   return NextResponse.json({ services });
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const blocked = await requireActiveSubscription();
+  const blocked = await requireActiveSubscription(session.barbershopId);
   if (blocked) return blocked;
 
   const body = await req.json();
@@ -39,9 +40,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const count = await prisma.service.count();
+  const count = await prisma.service.count({
+    where: { barbershopId: session.barbershopId },
+  });
   const service = await prisma.service.create({
     data: {
+      barbershopId: session.barbershopId,
       name,
       description,
       priceCents,

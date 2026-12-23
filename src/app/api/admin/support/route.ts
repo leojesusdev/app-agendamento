@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/tokens";
+import { getOwnerSession } from "@/lib/tokens";
 import { getSupportInfo } from "@/lib/subscription";
 
 export async function GET() {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
   const tickets = await prisma.supportTicket.findMany({
+    where: { barbershopId: session.barbershopId },
     orderBy: { createdAt: "desc" },
     take: 20,
   });
@@ -21,7 +22,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
 
   const ticket = await prisma.supportTicket.create({
     data: {
+      barbershopId: session.barbershopId,
       subject,
       message,
       status: "OPEN",

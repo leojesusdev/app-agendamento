@@ -1,0 +1,219 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Globe, Scissors, Sparkles } from "lucide-react";
+
+function previewSlug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const [barbershopName, setBarbershopName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [address, setAddress] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const slug = useMemo(() => previewSlug(barbershopName), [barbershopName]);
+  const rootDomain =
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN || "seudominio.com.br";
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          barbershopName,
+          ownerName,
+          email,
+          password,
+          whatsappNumber,
+          address,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Não foi possível criar a conta.");
+        return;
+      }
+      router.push("/admin");
+    } catch {
+      setError("Erro de conexão. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100">
+      <div className="mx-auto max-w-lg">
+        <Link
+          href="/"
+          className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para o início
+        </Link>
+
+        <div className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+              <Scissors className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-white">
+                Criar conta da barbearia
+              </h1>
+              <p className="text-xs text-amber-400">
+                <Sparkles className="mr-1 inline h-3.5 w-3.5" />
+                14 dias grátis • R$ 49,99/mês após o teste
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                Nome da Barbearia *
+              </label>
+              <input
+                type="text"
+                required
+                value={barbershopName}
+                onChange={(e) => setBarbershopName(e.target.value)}
+                placeholder="Ex: Barbearia Dom Pedro"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+              />
+              {slug && (
+                <div className="mt-2 flex items-center gap-2 rounded-lg bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400">
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="truncate">
+                    Subdomínio:{" "}
+                    <strong className="text-amber-300">
+                      {slug}.{rootDomain}
+                    </strong>{" "}
+                    <span className="text-zinc-500">(ou /b/{slug})</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                Seu Nome (Responsável) *
+              </label>
+              <input
+                type="text"
+                required
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="Ex: João Silva"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  E-mail de Acesso *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@barbearia.com"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  Senha *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  WhatsApp da Barbearia
+                </label>
+                <input
+                  type="tel"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="(11) 99999-9999"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  Endereço (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Rua, nº, Bairro"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3.5 text-sm font-bold text-zinc-950 transition hover:bg-amber-400 disabled:opacity-60"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {loading
+                ? "Criando barbearia..."
+                : "Criar minha barbearia (14 dias grátis)"}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-xs text-zinc-400">
+            Já tem uma conta?{" "}
+            <Link href="/admin" className="font-semibold text-amber-400 hover:underline">
+              Entrar no painel
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

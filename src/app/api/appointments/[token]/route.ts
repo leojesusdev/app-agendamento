@@ -8,29 +8,28 @@ export async function GET(
 ) {
   try {
     const { token } = await context.params;
-    const [appointment, config, barbers] = await Promise.all([
-      prisma.appointment.findUnique({
-        where: { manageToken: token },
-        include: { barber: true, services: true },
-      }),
-      prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
-      prisma.barber.findMany({
-        where: { active: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      }),
-    ]);
+    const appointment = await prisma.appointment.findUnique({
+      where: { manageToken: token },
+      include: { barber: true, services: true, barbershop: true },
+    });
 
-    if (!appointment || !config) {
+    if (!appointment || !appointment.barbershop) {
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
       );
     }
 
+    const barbershop = appointment.barbershop;
+    const barbers = await prisma.barber.findMany({
+      where: { barbershopId: barbershop.id, active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    });
+
     const modification = canModifyAppointment(
       appointment.date,
       appointment.startTime,
-      config.cancelNoticeHours
+      barbershop.cancelNoticeHours
     );
 
     return NextResponse.json({
@@ -38,13 +37,14 @@ export async function GET(
       canModify: appointment.status === "CONFIRMED" && modification.allowed,
       hoursRemaining: modification.hoursRemaining,
       config: {
-        name: config.name,
-        slogan: config.slogan,
-        address: config.address,
-        logoUrl: config.logoUrl,
-        whatsappNumber: config.whatsappNumber,
-        cancelNoticeHours: config.cancelNoticeHours,
-        openingHours: parseOpeningHours(config.openingHoursJson),
+        slug: barbershop.slug,
+        name: barbershop.name,
+        slogan: barbershop.slogan,
+        address: barbershop.address,
+        logoUrl: barbershop.logoUrl,
+        whatsappNumber: barbershop.whatsappNumber,
+        cancelNoticeHours: barbershop.cancelNoticeHours,
+        openingHours: parseOpeningHours(barbershop.openingHoursJson),
       },
       barbers,
     });

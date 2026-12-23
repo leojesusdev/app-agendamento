@@ -38,10 +38,12 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const config = await prisma.barbershopConfig.findUnique({
-      where: { id: "default" },
-      select: { name: true },
-    });
+    const barbershop = user.barbershopId
+      ? await prisma.barbershop.findUnique({
+          where: { id: user.barbershopId },
+          select: { name: true },
+        })
+      : null;
 
     const baseUrl = getAppBaseUrl(req.url);
     const resetUrl = `${baseUrl}/admin/redefinir-senha/${token}`;
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest) {
       to: user.email,
       name: user.name,
       resetUrl,
-      barbershopName: config?.name,
+      barbershopName: barbershop?.name || "AgendaBarber",
     });
 
     return NextResponse.json({

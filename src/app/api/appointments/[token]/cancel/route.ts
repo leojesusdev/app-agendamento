@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canModifyAppointment } from "@/lib/schedule";
-import { getAppBaseUrl, sendAppointmentCancellation } from "@/lib/whatsapp";
+import { sendAppointmentCancellation } from "@/lib/whatsapp";
 
 export async function POST(
   req: NextRequest,
@@ -9,20 +9,19 @@ export async function POST(
 ) {
   try {
     const { token } = await context.params;
-    const [appointment, config] = await Promise.all([
-      prisma.appointment.findUnique({
-        where: { manageToken: token },
-        include: { barber: true },
-      }),
-      prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
-    ]);
+    const appointment = await prisma.appointment.findUnique({
+      where: { manageToken: token },
+      include: { barber: true, barbershop: true },
+    });
 
-    if (!appointment || !config) {
+    if (!appointment || !appointment.barbershop) {
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
       );
     }
+
+    const barbershop = appointment.barbershop;
 
     if (appointment.status !== "CONFIRMED") {
       return NextResponse.json(
@@ -34,13 +33,13 @@ export async function POST(
     const mod = canModifyAppointment(
       appointment.date,
       appointment.startTime,
-      config.cancelNoticeHours
+      barbershop.cancelNoticeHours
     );
 
     if (!mod.allowed) {
       return NextResponse.json(
         {
-          error: `Cancelamentos pelo aplicativo são permitidos com até ${config.cancelNoticeHours}h de antecedência. Entre em contato diretamente pelo WhatsApp da barbearia.`,
+          error: `Cancelamentos pelo aplicativo são permitidos com até ${barbershop.cancelNoticeHours}h de antecedência. Entre em contato diretamente pelo WhatsApp da barbearia.`,
         },
         { status: 400 }
       );
@@ -53,13 +52,15 @@ export async function POST(
     });
 
     await sendAppointmentCancellation({
+      barbershopId: barbershop.id,
+      barbershopSlug: barbershop.slug,
       customerName: updated.customerName,
       customerPhone: updated.customerPhone,
       barberName: updated.barber.name,
       date: updated.date,
       startTime: updated.startTime,
-      barbershopName: config.name,
-      baseUrl: getAppBaseUrl(req.url),
+      barbershopName: barbershop.name,
+      requestUrl: req.url,
     });
 
     return NextResponse.json({ appointment: updated });

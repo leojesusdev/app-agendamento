@@ -2,29 +2,68 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseOpeningHours, formatPhoneDisplay } from "@/lib/schedule";
 import { verifyBookingToken } from "@/lib/tokens";
+import { extractSubdomainFromHost } from "@/lib/tenant";
+import { getEvaluatedSubscription } from "@/lib/subscription";
 
 export async function GET(req: NextRequest) {
   try {
     const token = req.nextUrl.searchParams.get("t");
+    const slugParam = req.nextUrl.searchParams.get("slug");
+    const slug = (
+      slugParam ||
+      extractSubdomainFromHost(req.headers.get("host")) ||
+      ""
+    )
+      .toLowerCase()
+      .trim();
 
-    const [config, barbers, services] = await Promise.all([
-      prisma.barbershopConfig.findUnique({ where: { id: "default" } }),
+    if (!slug) {
+      return NextResponse.json(
+        { error: "Barbearia não informada." },
+        { status: 400 }
+      );
+    }
+
+    const barbershop = await prisma.barbershop.findUnique({
+      where: { slug },
+    });
+
+    if (!barbershop) {
+      return NextResponse.json(
+        { error: "Barbearia não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    if (!barbershop.active) {
+      return NextResponse.json(
+        { error: "Esta barbearia está temporariamente indisponível." },
+        { status: 403 }
+      );
+    }
+
+    const subscription = await getEvaluatedSubscription(barbershop.id);
+    if (subscription.isBlocked) {
+      return NextResponse.json(
+        {
+          error:
+            "Agendamento temporariamente indisponível. Entre em contato com a barbearia.",
+          code: "SUBSCRIPTION_BLOCKED",
+        },
+        { status: 402 }
+      );
+    }
+
+    const [barbers, services] = await Promise.all([
       prisma.barber.findMany({
-        where: { active: true },
+        where: { barbershopId: barbershop.id, active: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       }),
       prisma.service.findMany({
-        where: { active: true },
+        where: { barbershopId: barbershop.id, active: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       }),
     ]);
-
-    if (!config) {
-      return NextResponse.json(
-        { error: "Configuração da barbearia não encontrada. Execute o seed." },
-        { status: 500 }
-      );
-    }
 
     let whatsappSession: {
       verified: boolean;
@@ -36,7 +75,10 @@ export async function GET(req: NextRequest) {
       const verified = verifyBookingToken(token);
       if (verified) {
         const lastAppt = await prisma.appointment.findFirst({
-          where: { customerPhone: verified.phone },
+          where: {
+            barbershopId: barbershop.id,
+            customerPhone: verified.phone,
+          },
           orderBy: { createdAt: "desc" },
           select: { customerName: true },
         });
@@ -50,14 +92,16 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       config: {
-        name: config.name,
-        slogan: config.slogan,
-        address: config.address,
-        logoUrl: config.logoUrl,
-        whatsappNumber: config.whatsappNumber,
-        slotDurationMin: config.slotDurationMin,
-        cancelNoticeHours: config.cancelNoticeHours,
-        openingHours: parseOpeningHours(config.openingHoursJson),
+        id: barbershop.id,
+        slug: barbershop.slug,
+        name: barbershop.name,
+        slogan: barbershop.slogan,
+        address: barbershop.address,
+        logoUrl: barbershop.logoUrl,
+        whatsappNumber: barbershop.whatsappNumber,
+        slotDurationMin: barbershop.slotDurationMin,
+        cancelNoticeHours: barbershop.cancelNoticeHours,
+        openingHours: parseOpeningHours(barbershop.openingHoursJson),
       },
       barbers,
       services,

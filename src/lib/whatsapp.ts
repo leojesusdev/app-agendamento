@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { signBookingToken } from "./tokens";
+import { getBarbershopPublicUrl } from "./tenant";
 import {
   formatDateWithWeekdayBR,
   formatPriceBRL,
@@ -21,17 +22,40 @@ export function getAppBaseUrl(requestUrl?: string): string {
 }
 
 export async function sendWhatsAppMessage(params: {
+  barbershopId: string;
   phone: string;
   body: string;
 }) {
   const phone = normalizePhone(params.phone);
-  const provider = (process.env.WHATSAPP_PROVIDER || "simulator").toLowerCase();
+  const barbershop = await prisma.barbershop.findUnique({
+    where: { id: params.barbershopId },
+    select: {
+      whatsappProvider: true,
+      whatsappApiUrl: true,
+      whatsappApiKey: true,
+      whatsappInstance: true,
+      whatsappMetaToken: true,
+      whatsappMetaPhoneId: true,
+    },
+  });
+
+  const provider = (
+    barbershop?.whatsappProvider ||
+    process.env.WHATSAPP_PROVIDER ||
+    "simulator"
+  ).toLowerCase();
+
   let status = "SENT";
 
   if (provider === "evolution") {
-    const apiUrl = process.env.EVOLUTION_API_URL?.replace(/\/$/, "");
-    const apiKey = process.env.EVOLUTION_API_KEY;
-    const instance = process.env.EVOLUTION_INSTANCE;
+    const apiUrl = (
+      barbershop?.whatsappApiUrl ||
+      process.env.EVOLUTION_API_URL ||
+      ""
+    ).replace(/\/$/, "");
+    const apiKey = barbershop?.whatsappApiKey || process.env.EVOLUTION_API_KEY;
+    const instance =
+      barbershop?.whatsappInstance || process.env.EVOLUTION_INSTANCE;
 
     if (apiUrl && apiKey && instance) {
       try {
@@ -54,8 +78,11 @@ export async function sendWhatsAppMessage(params: {
       status = "FAILED";
     }
   } else if (provider === "meta") {
-    const token = process.env.META_WHATSAPP_TOKEN;
-    const phoneNumberId = process.env.META_WHATSAPP_PHONE_NUMBER_ID;
+    const token =
+      barbershop?.whatsappMetaToken || process.env.META_WHATSAPP_TOKEN;
+    const phoneNumberId =
+      barbershop?.whatsappMetaPhoneId ||
+      process.env.META_WHATSAPP_PHONE_NUMBER_ID;
 
     if (token && phoneNumberId) {
       try {
@@ -88,6 +115,7 @@ export async function sendWhatsAppMessage(params: {
 
   return prisma.whatsAppMessage.create({
     data: {
+      barbershopId: params.barbershopId,
       phone,
       direction: "OUTBOUND",
       body: params.body,
@@ -98,15 +126,25 @@ export async function sendWhatsAppMessage(params: {
 }
 
 export async function handleInboundWhatsAppMessage(params: {
+  barbershopId: string;
   phone: string;
   text: string;
-  baseUrl: string;
+  requestUrl?: string;
 }) {
   const phone = normalizePhone(params.phone);
-  const provider = (process.env.WHATSAPP_PROVIDER || "simulator").toLowerCase();
+  const barbershop = await prisma.barbershop.findUnique({
+    where: { id: params.barbershopId },
+  });
+
+  if (!barbershop) {
+    throw new Error("Barbearia não encontrada.");
+  }
+
+  const provider = (barbershop.whatsappProvider || "simulator").toLowerCase();
 
   await prisma.whatsAppMessage.create({
     data: {
+      barbershopId: barbershop.id,
       phone,
       direction: "INBOUND",
       body: params.text.trim() || "Olá",
@@ -115,22 +153,20 @@ export async function handleInboundWhatsAppMessage(params: {
     },
   });
 
-  const config = await prisma.barbershopConfig.findUnique({
-    where: { id: "default" },
-  });
-
   const token = signBookingToken(phone);
-  const bookingUrl = `${params.baseUrl}/?t=${token}`;
+  const publicBase = getBarbershopPublicUrl(barbershop.slug, params.requestUrl);
+  const bookingUrl = `${publicBase}?t=${token}`;
 
   const template =
-    config?.welcomeMessage ||
-    "Olá! Bem-vindo à *Barbearia Navalha & Brasa* 💈🔥\n\nAcesse o link abaixo para realizar seu agendamento:\n\n{{LINK}}";
+    barbershop.welcomeMessage ||
+    `Olá! Bem-vindo à *${barbershop.name}* 💈\n\nAcesse o link abaixo para realizar seu agendamento:\n\n{{LINK}}`;
 
   const replyText = template.includes("{{LINK}}")
     ? template.replace("{{LINK}}", bookingUrl)
     : `${template}\n\n${bookingUrl}`;
 
   const outbound = await sendWhatsAppMessage({
+    barbershopId: barbershop.id,
     phone,
     body: replyText,
   });
@@ -139,6 +175,8 @@ export async function handleInboundWhatsAppMessage(params: {
 }
 
 export async function sendAppointmentConfirmation(params: {
+  barbershopId: string;
+  barbershopSlug: string;
   customerName: string;
   customerPhone: string;
   barberName: string;
@@ -152,10 +190,11 @@ export async function sendAppointmentConfirmation(params: {
   barbershopName: string;
   barbershopAddress: string;
   cancelNoticeHours: number;
-  baseUrl: string;
+  requestUrl?: string;
   isReschedule?: boolean;
 }) {
-  const manageUrl = `${params.baseUrl}/agendamento/${params.manageToken}`;
+  const appBase = getAppBaseUrl(params.requestUrl);
+  const manageUrl = `${appBase}/agendamento/${params.manageToken}`;
   const servicesLines = params.services
     .map((s) => `  • ${s.serviceName} (${formatPriceBRL(s.priceCents)})`)
     .join("\n");
@@ -175,33 +214,42 @@ export async function sendAppointmentConfirmation(params: {
     `💈 *Profissional:* ${params.barberName}`,
     `📅 *Data:* ${formatDateWithWeekdayBR(params.date)}`,
     `⏰ *Horário:* ${params.startTime} às ${params.endTime}`,
-    `📍 *Endereço:* ${params.barbershopAddress}`,
+    params.barbershopAddress ? `📍 *Endereço:* ${params.barbershopAddress}` : "",
     "",
     `⏳ *Importante:* Por favor, chegue com *10 minutos de antecedência* ao horário agendado.`,
     "",
     `Precisa cancelar ou reagendar? (Sem custo com até ${params.cancelNoticeHours}h de antecedência):`,
     manageUrl,
     "",
-    "Te aguardamos na Navalha & Brasa! 🔥",
-  ].join("\n");
+    `Te aguardamos na ${params.barbershopName}! 💈`,
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
 
   return sendWhatsAppMessage({
+    barbershopId: params.barbershopId,
     phone: params.customerPhone,
     body,
   });
 }
 
 export async function sendAppointmentCancellation(params: {
+  barbershopId: string;
+  barbershopSlug: string;
   customerName: string;
   customerPhone: string;
   barberName: string;
   date: string;
   startTime: string;
   barbershopName: string;
-  baseUrl: string;
+  requestUrl?: string;
 }) {
   const token = signBookingToken(normalizePhone(params.customerPhone));
-  const bookingUrl = `${params.baseUrl}/?t=${token}`;
+  const publicBase = getBarbershopPublicUrl(
+    params.barbershopSlug,
+    params.requestUrl
+  );
+  const bookingUrl = `${publicBase}?t=${token}`;
 
   const body = [
     `❌ *Agendamento Cancelado — ${params.barbershopName}*`,
@@ -217,6 +265,7 @@ export async function sendAppointmentCancellation(params: {
   ].join("\n");
 
   return sendWhatsAppMessage({
+    barbershopId: params.barbershopId,
     phone: params.customerPhone,
     body,
   });

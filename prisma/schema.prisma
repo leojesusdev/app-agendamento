@@ -7,22 +7,44 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model BarbershopConfig {
-  id                String   @id @default("default")
-  name              String
-  slogan            String
-  address           String
-  logoUrl           String?
-  whatsappNumber    String
-  welcomeMessage    String
-  slotDurationMin   Int      @default(30)
-  cancelNoticeHours Int      @default(2)
-  openingHoursJson  String
-  updatedAt         DateTime @updatedAt
+model Barbershop {
+  id                  String            @id @default(cuid())
+  name                String            @unique
+  slug                String            @unique
+  slogan              String            @default("Agende seu horário online.")
+  address             String            @default("")
+  logoUrl             String?
+  whatsappNumber      String            @default("")
+  welcomeMessage      String
+  slotDurationMin     Int               @default(30)
+  cancelNoticeHours   Int               @default(2)
+  openingHoursJson    String
+  active              Boolean           @default(true)
+
+  // WhatsApp individual por barbearia
+  whatsappProvider    String            @default("simulator") // "simulator" | "evolution" | "meta"
+  whatsappApiUrl      String?
+  whatsappApiKey      String?
+  whatsappInstance    String?
+  whatsappMetaToken   String?
+  whatsappMetaPhoneId String?
+
+  barbers             Barber[]
+  services            Service[]
+  appointments        Appointment[]
+  whatsappMessages    WhatsAppMessage[]
+  admins              AdminUser[]
+  subscription        Subscription?
+  supportTickets      SupportTicket[]
+
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 }
 
 model Barber {
   id            String        @id @default(cuid())
+  barbershopId  String
+  barbershop    Barbershop    @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
   name          String
   specialty     String
   bio           String
@@ -37,6 +59,8 @@ model Barber {
   appointments  Appointment[]
   blocks        BarberBlock[]
   createdAt     DateTime      @default(now())
+
+  @@index([barbershopId, active])
 }
 
 model BarberBlock {
@@ -54,6 +78,8 @@ model BarberBlock {
 
 model Service {
   id                  String               @id @default(cuid())
+  barbershopId        String
+  barbershop          Barbershop           @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
   name                String
   description         String
   priceCents          Int
@@ -63,10 +89,14 @@ model Service {
   sortOrder           Int                  @default(0)
   appointmentServices AppointmentService[]
   createdAt           DateTime             @default(now())
+
+  @@index([barbershopId, active])
 }
 
 model Appointment {
   id               String               @id @default(cuid())
+  barbershopId     String
+  barbershop       Barbershop           @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
   manageToken      String               @unique
   customerName     String
   customerPhone    String
@@ -87,8 +117,8 @@ model Appointment {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
+  @@index([barbershopId, date, status])
   @@index([barberId, date, status])
-  @@index([date, status])
 }
 
 model AppointmentService {
@@ -104,15 +134,17 @@ model AppointmentService {
 }
 
 model WhatsAppMessage {
-  id        String   @id @default(cuid())
-  phone     String
-  direction String
-  body      String
-  provider  String
-  status    String   @default("SENT")
-  createdAt DateTime @default(now())
+  id           String     @id @default(cuid())
+  barbershopId String
+  barbershop   Barbershop @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
+  phone        String
+  direction    String
+  body         String
+  provider     String
+  status       String     @default("SENT")
+  createdAt    DateTime   @default(now())
 
-  @@index([phone, createdAt])
+  @@index([barbershopId, phone, createdAt])
 }
 
 model AdminUser {
@@ -120,8 +152,13 @@ model AdminUser {
   email        String               @unique
   name         String
   passwordHash String
+  role         String               @default("OWNER") // "OWNER" | "SUPER_ADMIN"
+  barbershopId String?
+  barbershop   Barbershop?          @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
   resetTokens  PasswordResetToken[]
   createdAt    DateTime             @default(now())
+
+  @@index([barbershopId])
 }
 
 model PasswordResetToken {
@@ -137,11 +174,14 @@ model PasswordResetToken {
 }
 
 model Subscription {
-  id           String                @id @default("default")
-  planName     String                @default("Plano Mensal Navalha & Brasa")
+  id           String                @id @default(cuid())
+  barbershopId String                @unique
+  barbershop   Barbershop            @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
+  planName     String                @default("Plano Mensal Completo")
   amountCents  Int                   @default(4999)
   graceDays    Int                   @default(5)
-  nextDueDate  String
+  trialEndsAt  String?               // YYYY-MM-DD (14 dias grátis no cadastro)
+  nextDueDate  String                // YYYY-MM-DD
   lastPaidAt   DateTime?
   payments     SubscriptionPayment[]
   createdAt    DateTime              @default(now())
@@ -150,7 +190,7 @@ model Subscription {
 
 model SubscriptionPayment {
   id             String       @id @default(cuid())
-  subscriptionId String       @default("default")
+  subscriptionId String
   subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   amountCents    Int
   method         String       // "PIX" | "CREDIT_CARD" | "DEBIT_CARD"
@@ -167,9 +207,13 @@ model SubscriptionPayment {
 }
 
 model SupportTicket {
-  id        String   @id @default(cuid())
-  subject   String
-  message   String
-  status    String   @default("OPEN") // "OPEN" | "RESOLVED"
-  createdAt DateTime @default(now())
+  id           String     @id @default(cuid())
+  barbershopId String
+  barbershop   Barbershop @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
+  subject      String
+  message      String
+  status       String     @default("OPEN") // "OPEN" | "RESOLVED"
+  createdAt    DateTime   @default(now())
+
+  @@index([barbershopId, createdAt])
 }

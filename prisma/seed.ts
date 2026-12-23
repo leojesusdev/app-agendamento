@@ -1,8 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-const DEFAULT_OPENING_HOURS = {
+export const DEFAULT_OPENING_HOURS = {
   "0": { label: "Domingo", closed: true, open: "09:00", close: "18:00" },
   "1": { label: "Segunda-feira", closed: true, open: "09:00", close: "20:00" },
   "2": { label: "Terça-feira", closed: false, open: "09:00", close: "20:00" },
@@ -12,16 +13,43 @@ const DEFAULT_OPENING_HOURS = {
   "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
 };
 
+function addDays(days: number): string {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
 async function main() {
-  await prisma.barbershopConfig.upsert({
-    where: { id: "default" },
+  // 1. Super Admin padrão da plataforma
+  const superEmail = (
+    process.env.SUPER_ADMIN_EMAIL || "superadmin@agendabarber.com.br"
+  ).toLowerCase();
+  const superPass = process.env.SUPER_ADMIN_PASSWORD || "super123";
+  const superHash = await bcrypt.hash(superPass, 10);
+
+  await prisma.adminUser.upsert({
+    where: { email: superEmail },
     update: {},
     create: {
-      id: "default",
+      email: superEmail,
+      name: "Super Admin",
+      passwordHash: superHash,
+      role: "SUPER_ADMIN",
+      barbershopId: null,
+    },
+  });
+
+  // 2. Barbearia de demonstração: Navalha & Brasa
+  const barbershop = await prisma.barbershop.upsert({
+    where: { slug: "navalha-e-brasa" },
+    update: {},
+    create: {
       name: "Barbearia Navalha & Brasa",
+      slug: "navalha-e-brasa",
       slogan: "Tradição no fio, precisão no corte.",
       address: "Rua das Acácias, nº 412, Loja 02, Jardim Imperial",
       whatsappNumber: "5511999999999",
+      whatsappProvider: "simulator",
       welcomeMessage:
         "Olá! Bem-vindo à *Barbearia Navalha & Brasa* — _Tradição no fio, precisão no corte._ 💈🔥\n\nPara agendar seu horário com o barbeiro da sua preferência, acesse o link exclusivo abaixo:\n\n{{LINK}}\n\nQualquer dúvida, estamos à disposição!",
       slotDurationMin: 30,
@@ -30,11 +58,28 @@ async function main() {
     },
   });
 
-  const existingBarbers = await prisma.barber.count();
+  // Dono da barbearia de demonstração
+  const ownerHash = await bcrypt.hash("admin123", 10);
+  await prisma.adminUser.upsert({
+    where: { email: "admin@navalhaebrasa.com.br" },
+    update: {},
+    create: {
+      email: "admin@navalhaebrasa.com.br",
+      name: "Administrador Navalha & Brasa",
+      passwordHash: ownerHash,
+      role: "OWNER",
+      barbershopId: barbershop.id,
+    },
+  });
+
+  const existingBarbers = await prisma.barber.count({
+    where: { barbershopId: barbershop.id },
+  });
   if (existingBarbers === 0) {
     await prisma.barber.createMany({
       data: [
         {
+          barbershopId: barbershop.id,
           name: "Cauã Nogueira",
           specialty: "Degradê Navalhado & Fade",
           bio: "Especialista em degradê navalhado (Low, Mid e High Fade), disfarces na zero e acabamento com navalha de alta precisão.",
@@ -45,6 +90,7 @@ async function main() {
           sortOrder: 1,
         },
         {
+          barbershopId: barbershop.id,
           name: "Diego Vasconcelos",
           specialty: "Cortes Clássicos & Barboterapia",
           bio: "Mestre em cortes clássicos na tesoura, cortes sociais alinhados e barboterapia tradicional com toalha quente e óleos essenciais.",
@@ -55,6 +101,7 @@ async function main() {
           sortOrder: 2,
         },
         {
+          barbershopId: barbershop.id,
           name: "Bruno Sampaio",
           specialty: "Cacheados, Crespos & Visagismo",
           bio: "Especialista em cabelos cacheados e crespos (cortes em camadas, definição e volume), visagismo e pigmentação de barba e cabelo.",
@@ -65,6 +112,7 @@ async function main() {
           sortOrder: 3,
         },
         {
+          barbershopId: barbershop.id,
           name: 'Henrique "Rick" Tavares',
           specialty: "Cortes Modernos & Texturizados",
           bio: "Focado em cortes modernos e texturizados (mullet e burst fade), design de sobrancelha e manutenção rápida de contornos.",
@@ -78,11 +126,14 @@ async function main() {
     });
   }
 
-  const existingServices = await prisma.service.count();
+  const existingServices = await prisma.service.count({
+    where: { barbershopId: barbershop.id },
+  });
   if (existingServices === 0) {
     await prisma.service.createMany({
       data: [
         {
+          barbershopId: barbershop.id,
           name: "Corte Social / Executivo",
           description: "Corte tradicional na máquina e tesoura com acabamento na navalha.",
           priceCents: 4500,
@@ -90,6 +141,7 @@ async function main() {
           sortOrder: 1,
         },
         {
+          barbershopId: barbershop.id,
           name: "Corte Degradê (Fade)",
           description: "Transição suave com finalização modeladora.",
           priceCents: 5500,
@@ -97,6 +149,7 @@ async function main() {
           sortOrder: 2,
         },
         {
+          barbershopId: barbershop.id,
           name: "Barboterapia (Toalha Quente)",
           description: "Alinhamento com navalha, vapor de ozônio, toalha quente e óleo hidratante.",
           priceCents: 4000,
@@ -104,6 +157,7 @@ async function main() {
           sortOrder: 3,
         },
         {
+          barbershopId: barbershop.id,
           name: "Combo Navalha & Brasa (Corte + Barba)",
           description: "Atendimento ágil e completo com desconto promocional.",
           priceCents: 8500,
@@ -111,6 +165,7 @@ async function main() {
           sortOrder: 4,
         },
         {
+          barbershopId: barbershop.id,
           name: "Corte Infantil (até 12 anos)",
           description: "Atendimento dedicado e adaptado para crianças.",
           priceCents: 4000,
@@ -118,6 +173,7 @@ async function main() {
           sortOrder: 5,
         },
         {
+          barbershopId: barbershop.id,
           name: 'Acabamento ("Pézinho") + Sobrancelha',
           description: "Manutenção detalhada dos contornos e limpeza na pinça ou navalha.",
           priceCents: 2500,
@@ -125,6 +181,7 @@ async function main() {
           sortOrder: 6,
         },
         {
+          barbershopId: barbershop.id,
           name: "Pigmentação / Camuflagem de Brancos",
           description: "Aplicação de tonalizante natural para barba ou cabelo.",
           priceCents: 5000,
@@ -135,24 +192,24 @@ async function main() {
     });
   }
 
-  const due = new Date();
-  due.setDate(due.getDate() + 30);
-  const dueStr = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
-
+  const trialEndStr = addDays(14);
   await prisma.subscription.upsert({
-    where: { id: "default" },
+    where: { barbershopId: barbershop.id },
     update: {},
     create: {
-      id: "default",
+      barbershopId: barbershop.id,
       planName: "Plano Mensal Completo",
       amountCents: 4999,
       graceDays: 5,
-      nextDueDate: dueStr,
-      lastPaidAt: new Date(),
+      trialEndsAt: trialEndStr,
+      nextDueDate: trialEndStr,
+      lastPaidAt: null,
     },
   });
 
-  console.log("Seed da Barbearia Navalha & Brasa concluído com sucesso!");
+  console.log("Seed SaaS concluído!");
+  console.log(`Super Admin: ${superEmail} / ${superPass}`);
+  console.log("Barbearia Demo: /b/navalha-e-brasa (admin@navalhaebrasa.com.br / admin123)");
 }
 
 main()

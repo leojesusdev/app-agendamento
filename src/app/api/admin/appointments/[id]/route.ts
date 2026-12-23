@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/tokens";
+import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
-import { getAppBaseUrl, sendAppointmentCancellation } from "@/lib/whatsapp";
+import { sendAppointmentCancellation } from "@/lib/whatsapp";
 
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const session = await getAdminSession();
+  const session = await getOwnerSession();
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const blocked = await requireActiveSubscription();
+  const blocked = await requireActiveSubscription(session.barbershopId);
   if (blocked) return blocked;
 
   const { id } = await context.params;
@@ -23,9 +23,9 @@ export async function PATCH(
     return NextResponse.json({ error: "Status inválido." }, { status: 400 });
   }
 
-  const existing = await prisma.appointment.findUnique({
-    where: { id },
-    include: { barber: true },
+  const existing = await prisma.appointment.findFirst({
+    where: { id, barbershopId: session.barbershopId },
+    include: { barber: true, barbershop: true },
   });
 
   if (!existing) {
@@ -42,17 +42,16 @@ export async function PATCH(
   });
 
   if (status === "CANCELED" && existing.status !== "CANCELED") {
-    const config = await prisma.barbershopConfig.findUnique({
-      where: { id: "default" },
-    });
     await sendAppointmentCancellation({
+      barbershopId: existing.barbershop.id,
+      barbershopSlug: existing.barbershop.slug,
       customerName: updated.customerName,
       customerPhone: updated.customerPhone,
       barberName: updated.barber.name,
       date: updated.date,
       startTime: updated.startTime,
-      barbershopName: config?.name || "Barbearia Navalha & Brasa",
-      baseUrl: getAppBaseUrl(req.url),
+      barbershopName: existing.barbershop.name,
+      requestUrl: req.url,
     });
   }
 
