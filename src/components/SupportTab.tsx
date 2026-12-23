@@ -19,17 +19,27 @@ interface SupportInfo {
   hours: Array<{ days: string; time: string }>;
 }
 
+interface SupportMessageItem {
+  id: string;
+  senderRole: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
 interface Ticket {
   id: string;
   subject: string;
   message: string;
   status: string;
   createdAt: string;
+  messages?: SupportMessageItem[];
 }
 
 function formatPhone(raw: string) {
   const digits = raw.replace(/\D/g, "");
-  const local = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
+  const local =
+    digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
   if (local.length === 11) {
     return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
   }
@@ -44,6 +54,8 @@ export default function SupportTab() {
   const [sending, setSending] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
 
   async function loadSupport() {
     const res = await fetch("/api/admin/support");
@@ -71,11 +83,33 @@ export default function SupportTab() {
       if (res.ok) {
         setSubject("");
         setMessage("");
-        setFeedback("Chamado enviado com sucesso! Nossa equipe responderá no horário de atendimento.");
+        setFeedback(
+          "Chamado enviado com sucesso! Nossa equipe responderá aqui mesmo no chat."
+        );
         await loadSupport();
       }
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleSendReply(ticketId: string) {
+    const text = (replyDrafts[ticketId] || "").trim();
+    if (!text || sendingReplyId) return;
+
+    setSendingReplyId(ticketId);
+    try {
+      const res = await fetch(`/api/admin/support/${ticketId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      if (res.ok) {
+        setReplyDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+        await loadSupport();
+      }
+    } finally {
+      setSendingReplyId(null);
     }
   }
 
@@ -94,7 +128,7 @@ export default function SupportTab() {
   }
 
   const waUrl = `https://wa.me/${support.whatsapp}?text=${encodeURIComponent(
-    "Olá! Preciso de suporte no aplicativo da Barbearia Navalha & Brasa."
+    "Olá! Preciso de suporte na plataforma AgendaBarber."
   )}`;
 
   return (
@@ -125,7 +159,9 @@ export default function SupportTab() {
               support.isOnline ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"
             }`}
           />
-          {support.isOnline ? "Suporte Online agora" : "Fora do horário de atendimento"}
+          {support.isOnline
+            ? "Suporte Online agora"
+            : "Fora do horário de atendimento"}
         </span>
       </div>
 
@@ -219,7 +255,7 @@ export default function SupportTab() {
         </div>
       </div>
 
-      {/* Internal Ticket Form + History */}
+      {/* Internal Ticket Form + Interactive Chat History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form
           onSubmit={handleSubmitTicket}
@@ -266,28 +302,102 @@ export default function SupportTab() {
         </form>
 
         <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3">
-          <h3 className="font-serif text-lg font-bold">Chamados Recentes</h3>
+          <h3 className="font-serif text-lg font-bold">Chamados &amp; Chat</h3>
           {tickets.length === 0 ? (
             <p className="text-xs text-zinc-400 py-6 text-center">
               Nenhum chamado aberto ainda.
             </p>
           ) : (
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            <div className="space-y-4 max-h-[520px] overflow-y-auto pr-1">
               {tickets.map((t) => (
                 <div
                   key={t.id}
-                  className="p-3.5 rounded-xl bg-[#121212] border border-zinc-800 space-y-1"
+                  className="p-3.5 rounded-xl bg-[#121212] border border-zinc-800 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-zinc-200">{t.subject}</p>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
+                    <p className="text-sm font-semibold text-zinc-200">
+                      {t.subject}
+                    </p>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                        t.status === "OPEN"
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-emerald-500/15 text-emerald-300"
+                      }`}
+                    >
                       {t.status === "OPEN" ? "Aberto" : "Resolvido"}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-400 whitespace-pre-wrap">{t.message}</p>
-                  <p className="text-[10px] text-zinc-500 pt-1">
-                    {new Date(t.createdAt).toLocaleString("pt-BR")}
-                  </p>
+
+                  {/* Conversa do chamado */}
+                  <div className="space-y-2">
+                    <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-zinc-300">
+                      <p className="text-[10px] text-zinc-400 font-semibold mb-0.5">
+                        Você • {new Date(t.createdAt).toLocaleString("pt-BR")}
+                      </p>
+                      <p className="whitespace-pre-wrap">{t.message}</p>
+                    </div>
+
+                    {(t.messages || []).map((m) => {
+                      const isSupport = m.senderRole === "SUPER_ADMIN";
+                      return (
+                        <div
+                          key={m.id}
+                          className={`rounded-xl p-2.5 text-xs ${
+                            isSupport
+                              ? "bg-emerald-950/50 border border-emerald-500/30 text-emerald-100"
+                              : "bg-zinc-900 border border-zinc-800 text-zinc-300"
+                          }`}
+                        >
+                          <p
+                            className={`text-[10px] font-semibold mb-0.5 ${
+                              isSupport ? "text-emerald-300" : "text-zinc-400"
+                            }`}
+                          >
+                            {isSupport ? "Suporte AgendaBarber" : "Você"} •{" "}
+                            {new Date(m.createdAt).toLocaleTimeString("pt-BR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                          <p className="whitespace-pre-wrap">{m.body}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Responder no chat */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendReply(t.id);
+                    }}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={replyDrafts[t.id] || ""}
+                      onChange={(e) =>
+                        setReplyDrafts((prev) => ({
+                          ...prev,
+                          [t.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Responder no chamado..."
+                      className="flex-1 px-3 py-2 rounded-lg bg-[#18181B] border border-zinc-700 text-xs text-zinc-100 focus:outline-none focus:border-[#D97706]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        !(replyDrafts[t.id] || "").trim() ||
+                        sendingReplyId === t.id
+                      }
+                      className="px-3 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1 transition"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Enviar
+                    </button>
+                  </form>
                 </div>
               ))}
             </div>

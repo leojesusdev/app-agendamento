@@ -11,6 +11,11 @@ export async function GET() {
 
   const tickets = await prisma.supportTicket.findMany({
     where: { barbershopId: session.barbershopId },
+    include: {
+      messages: {
+        orderBy: { createdAt: "asc" },
+      },
+    },
     orderBy: { createdAt: "desc" },
     take: 20,
   });
@@ -45,6 +50,7 @@ export async function POST(req: NextRequest) {
       message,
       status: "OPEN",
     },
+    include: { messages: true },
   });
 
   return NextResponse.json({ ticket }, { status: 201 });

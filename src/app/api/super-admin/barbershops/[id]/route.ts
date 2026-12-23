@@ -35,7 +35,10 @@ export async function PATCH(
   }
 
   if (body.extendDays !== undefined) {
-    const days = Math.max(1, Math.min(365, Math.round(Number(body.extendDays) || 14)));
+    const days = Math.max(
+      1,
+      Math.min(365, Math.round(Number(body.extendDays) || 14))
+    );
     const sub = await getOrCreateSubscription(id);
     const today = getTodayDateBR();
     const base = sub.nextDueDate > today ? sub.nextDueDate : today;
@@ -78,6 +81,38 @@ export async function DELETE(
     );
   }
 
-  await prisma.barbershop.delete({ where: { id } });
-  return NextResponse.json({ deleted: true, id });
+  try {
+    // Exclui registros filhos na ordem correta para evitar violação de FK
+    // (Appointment -> Barber e AppointmentService -> Service)
+    await prisma.$transaction(async (tx) => {
+      await tx.appointmentService.deleteMany({
+        where: { appointment: { barbershopId: id } },
+      });
+      await tx.appointment.deleteMany({ where: { barbershopId: id } });
+      await tx.barberBlock.deleteMany({
+        where: { barber: { barbershopId: id } },
+      });
+      await tx.barber.deleteMany({ where: { barbershopId: id } });
+      await tx.service.deleteMany({ where: { barbershopId: id } });
+      await tx.whatsAppMessage.deleteMany({ where: { barbershopId: id } });
+      await tx.supportMessage.deleteMany({
+        where: { ticket: { barbershopId: id } },
+      });
+      await tx.supportTicket.deleteMany({ where: { barbershopId: id } });
+      await tx.adminUser.deleteMany({ where: { barbershopId: id } });
+      await tx.subscriptionPayment.deleteMany({
+        where: { subscription: { barbershopId: id } },
+      });
+      await tx.subscription.deleteMany({ where: { barbershopId: id } });
+      await tx.barbershop.delete({ where: { id } });
+    });
+
+    return NextResponse.json({ deleted: true, id });
+  } catch (error) {
+    console.error("Delete barbershop error:", error);
+    return NextResponse.json(
+      { error: "Erro ao excluir a barbearia do banco de dados." },
+      { status: 500 }
+    );
+  }
 }

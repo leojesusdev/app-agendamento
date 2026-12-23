@@ -29,3 +29,49 @@ export async function PATCH(
 
   return NextResponse.json({ ticket });
 }
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSuperAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Acesso restrito ao Super Admin." },
+      { status: 403 }
+    );
+  }
+
+  const { id } = await context.params;
+  const body = await req.json();
+  const text = String(body.message || "").trim();
+
+  if (!text) {
+    return NextResponse.json(
+      { error: "Digite uma mensagem para enviar." },
+      { status: 400 }
+    );
+  }
+
+  const ticket = await prisma.supportTicket.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!ticket) {
+    return NextResponse.json(
+      { error: "Chamado não encontrado." },
+      { status: 404 }
+    );
+  }
+
+  const msg = await prisma.supportMessage.create({
+    data: {
+      ticketId: id,
+      senderRole: "SUPER_ADMIN",
+      senderName: session.name || "Suporte AgendaBarber",
+      body: text,
+    },
+  });
+
+  return NextResponse.json({ message: msg }, { status: 201 });
+}

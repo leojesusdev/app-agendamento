@@ -35,6 +35,9 @@ export async function GET(req: NextRequest) {
         barbershop: {
           select: { id: true, name: true, slug: true },
         },
+        messages: {
+          orderBy: { createdAt: "asc" },
+        },
       },
       orderBy: { createdAt: "desc" },
       take: 50,

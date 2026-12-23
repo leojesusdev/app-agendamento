@@ -10,10 +10,19 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  Send,
   ShieldCheck,
   Trash2,
   XCircle,
 } from "lucide-react";
+
+interface SupportMsg {
+  id: string;
+  senderRole: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
 
 interface SuperOverview {
   metrics: {
@@ -49,6 +58,7 @@ interface SuperOverview {
     status: string;
     createdAt: string;
     barbershop: { id: string; name: string; slug: string };
+    messages?: SupportMsg[];
   }>;
 }
 
@@ -72,6 +82,16 @@ export default function SuperAdminPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"barbershops" | "tickets">("barbershops");
 
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [sendingTicketId, setSendingTicketId] = useState<string | null>(null);
+
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
@@ -91,6 +111,11 @@ export default function SuperAdminPage() {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  function notify(type: "ok" | "err", text: string) {
+    setActionMsg({ type, text });
+    setTimeout(() => setActionMsg(null), 4000);
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -124,46 +149,91 @@ export default function SuperAdminPage() {
   }
 
   async function toggleActive(id: string, active: boolean) {
-    await fetch(`/api/super-admin/barbershops/${id}`, {
+    const res = await fetch(`/api/super-admin/barbershops/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: !active }),
     });
-    await loadOverview();
+    if (res.ok) {
+      notify("ok", active ? "Barbearia desativada." : "Barbearia ativada.");
+      await loadOverview();
+    } else {
+      notify("err", "Erro ao alterar status da barbearia.");
+    }
   }
 
   async function extendDays(id: string, extendDays: number) {
-    await fetch(`/api/super-admin/barbershops/${id}`, {
+    const res = await fetch(`/api/super-admin/barbershops/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ extendDays }),
     });
-    await loadOverview();
+    if (res.ok) {
+      notify("ok", `+${extendDays} dias adicionados com sucesso.`);
+      await loadOverview();
+    } else {
+      notify("err", "Erro ao estender prazo.");
+    }
   }
 
-  async function deleteBarbershop(id: string, name: string) {
-    if (
-      !window.confirm(
-        `Tem certeza que deseja EXCLUIR permanentemente a barbearia "${name}" e todos os seus dados?`
-      )
-    ) {
-      return;
+  async function confirmDeleteBarbershop(id: string, name: string) {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/super-admin/barbershops/${id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setConfirmDeleteId(null);
+        notify("ok", `Barbearia "${name}" excluída permanentemente.`);
+        await loadOverview();
+      } else {
+        notify("err", json.error || "Não foi possível excluir a barbearia.");
+      }
+    } catch {
+      notify("err", "Erro de conexão ao excluir barbearia.");
+    } finally {
+      setDeletingId(null);
     }
-    await fetch(`/api/super-admin/barbershops/${id}`, {
-      method: "DELETE",
-    });
-    await loadOverview();
   }
 
   async function toggleTicket(id: string, currentStatus: string) {
-    await fetch(`/api/super-admin/tickets/${id}`, {
+    const res = await fetch(`/api/super-admin/tickets/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         status: currentStatus === "OPEN" ? "RESOLVED" : "OPEN",
       }),
     });
-    await loadOverview();
+    if (res.ok) {
+      await loadOverview();
+    }
+  }
+
+  async function sendTicketReply(ticketId: string) {
+    const text = (replyDrafts[ticketId] || "").trim();
+    if (!text || sendingTicketId) return;
+
+    setSendingTicketId(ticketId);
+    try {
+      const res = await fetch(`/api/super-admin/tickets/${ticketId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setReplyDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+        notify("ok", "Resposta enviada no chat de suporte.");
+        await loadOverview();
+      } else {
+        notify("err", json.error || "Não foi possível enviar a mensagem.");
+      }
+    } catch {
+      notify("err", "Erro de conexão ao enviar mensagem.");
+    } finally {
+      setSendingTicketId(null);
+    }
   }
 
   if (!authChecked) {
@@ -258,7 +328,9 @@ export default function SuperAdminPage() {
               onClick={loadOverview}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
               Atualizar
             </button>
             <button
@@ -273,6 +345,18 @@ export default function SuperAdminPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
+        {actionMsg && (
+          <div
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
+              actionMsg.type === "ok"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                : "border-red-500/40 bg-red-500/10 text-red-200"
+            }`}
+          >
+            {actionMsg.text}
+          </div>
+        )}
+
         {/* Metrics */}
         {data && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -397,7 +481,7 @@ export default function SuperAdminPage() {
                       onClick={() => toggleActive(b.id, b.active)}
                       className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
                         b.active
-                          ? "border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                          ? "border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
                           : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                       }`}
                     >
@@ -411,14 +495,33 @@ export default function SuperAdminPage() {
                         </>
                       )}
                     </button>
-                    <button
-                      onClick={() => deleteBarbershop(b.id, b.name)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
-                      title="Excluir barbearia permanentemente"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Excluir
-                    </button>
+
+                    {confirmDeleteId === b.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => confirmDeleteBarbershop(b.id, b.name)}
+                          disabled={deletingId === b.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
+                        >
+                          {deletingId === b.id ? "Excluindo..." : "Confirmar"}
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(b.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20"
+                        title="Excluir barbearia permanentemente"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Excluir
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -427,39 +530,126 @@ export default function SuperAdminPage() {
         )}
 
         {tab === "tickets" && (
-          <div className="mt-5 space-y-3">
+          <div className="mt-5 space-y-4">
             {(data?.tickets || []).length === 0 && (
               <p className="text-sm text-zinc-500">Nenhum chamado aberto.</p>
             )}
             {(data?.tickets || []).map((t) => (
               <div
                 key={t.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:flex-row sm:items-center"
+                className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-4"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-amber-300">
-                      {t.barbershop.name}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        t.status === "OPEN"
-                          ? "bg-amber-500/15 text-amber-300"
-                          : "bg-emerald-500/15 text-emerald-300"
-                      }`}
-                    >
-                      {t.status === "OPEN" ? "ABERTO" : "RESOLVIDO"}
-                    </span>
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs font-semibold text-amber-300">
+                        {t.barbershop.name}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          t.status === "OPEN"
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-emerald-500/15 text-emerald-300"
+                        }`}
+                      >
+                        {t.status === "OPEN" ? "ABERTO" : "RESOLVIDO"}
+                      </span>
+                      <span className="text-[11px] text-zinc-500">
+                        {new Date(t.createdAt).toLocaleString("pt-BR")}
+                      </span>
+                    </div>
+                    <h4 className="mt-1.5 font-semibold text-white">
+                      {t.subject}
+                    </h4>
                   </div>
-                  <h4 className="mt-1 font-semibold text-white">{t.subject}</h4>
-                  <p className="mt-0.5 text-sm text-zinc-400">{t.message}</p>
+                  <button
+                    onClick={() => toggleTicket(t.id, t.status)}
+                    className="shrink-0 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+                  >
+                    {t.status === "OPEN" ? "Marcar Resolvido" : "Reabrir"}
+                  </button>
                 </div>
-                <button
-                  onClick={() => toggleTicket(t.id, t.status)}
-                  className="shrink-0 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+
+                {/* Chat history */}
+                <div className="space-y-2 rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3 max-h-72 overflow-y-auto">
+                  {/* Mensagem inicial da barbearia */}
+                  <div className="flex justify-start">
+                    <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-zinc-800/90 px-3.5 py-2 text-xs text-zinc-200">
+                      <p className="mb-0.5 text-[10px] font-semibold text-amber-300">
+                        {t.barbershop.name}
+                      </p>
+                      <p className="whitespace-pre-wrap">{t.message}</p>
+                    </div>
+                  </div>
+
+                  {(t.messages || []).map((m) => {
+                    const isSuper = m.senderRole === "SUPER_ADMIN";
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex ${
+                          isSuper ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs ${
+                            isSuper
+                              ? "rounded-tr-sm bg-amber-500/20 border border-amber-500/30 text-amber-50"
+                              : "rounded-tl-sm bg-zinc-800/90 text-zinc-200"
+                          }`}
+                        >
+                          <p
+                            className={`mb-0.5 text-[10px] font-semibold ${
+                              isSuper ? "text-amber-300" : "text-sky-300"
+                            }`}
+                          >
+                            {isSuper ? "Você (Suporte)" : m.senderName}
+                          </p>
+                          <p className="whitespace-pre-wrap">{m.body}</p>
+                          <p className="mt-1 text-right text-[10px] text-zinc-400">
+                            {new Date(m.createdAt).toLocaleTimeString("pt-BR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Reply form */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sendTicketReply(t.id);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  {t.status === "OPEN" ? "Marcar Resolvido" : "Reabrir"}
-                </button>
+                  <input
+                    type="text"
+                    value={replyDrafts[t.id] || ""}
+                    onChange={(e) =>
+                      setReplyDrafts((prev) => ({
+                        ...prev,
+                        [t.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Escreva uma resposta para a barbearia..."
+                    className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      !(replyDrafts[t.id] || "").trim() ||
+                      sendingTicketId === t.id
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-400 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {sendingTicketId === t.id ? "Enviando..." : "Enviar"}
+                  </button>
+                </form>
               </div>
             ))}
           </div>

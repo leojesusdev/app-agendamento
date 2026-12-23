@@ -207,13 +207,26 @@ model SubscriptionPayment {
 }
 
 model SupportTicket {
-  id           String     @id @default(cuid())
+  id           String           @id @default(cuid())
   barbershopId String
-  barbershop   Barbershop @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
+  barbershop   Barbershop       @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
   subject      String
   message      String
-  status       String     @default("OPEN") // "OPEN" | "RESOLVED"
-  createdAt    DateTime   @default(now())
+  status       String           @default("OPEN") // "OPEN" | "RESOLVED"
+  messages     SupportMessage[]
+  createdAt    DateTime         @default(now())
 
   @@index([barbershopId, createdAt])
+}
+
+model SupportMessage {
+  id         String        @id @default(cuid())
+  ticketId   String
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderRole String        // "OWNER" | "SUPER_ADMIN"
+  senderName String
+  body       String
+  createdAt  DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }
