@@ -52,3 +52,32 @@ export async function PATCH(
 
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSuperAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Acesso restrito ao Super Admin." },
+      { status: 403 }
+    );
+  }
+
+  const { id } = await context.params;
+  const barbershop = await prisma.barbershop.findUnique({
+    where: { id },
+    select: { id: true, name: true },
+  });
+
+  if (!barbershop) {
+    return NextResponse.json(
+      { error: "Barbearia não encontrada." },
+      { status: 404 }
+    );
+  }
+
+  await prisma.barbershop.delete({ where: { id } });
+  return NextResponse.json({ deleted: true, id });
+}

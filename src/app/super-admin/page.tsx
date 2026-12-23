@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   XCircle,
 } from "lucide-react";
 
@@ -136,6 +137,20 @@ export default function SuperAdminPage() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ extendDays }),
+    });
+    await loadOverview();
+  }
+
+  async function deleteBarbershop(id: string, name: string) {
+    if (
+      !window.confirm(
+        `Tem certeza que deseja EXCLUIR permanentemente a barbearia "${name}" e todos os seus dados?`
+      )
+    ) {
+      return;
+    }
+    await fetch(`/api/super-admin/barbershops/${id}`, {
+      method: "DELETE",
     });
     await loadOverview();
   }
@@ -395,6 +410,14 @@ export default function SuperAdminPage() {
                           <CheckCircle2 className="h-3.5 w-3.5" /> Ativar
                         </>
                       )}
+                    </button>
+                    <button
+                      onClick={() => deleteBarbershop(b.id, b.name)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+                      title="Excluir barbearia permanentemente"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Excluir
                     </button>
                   </div>
                 </div>

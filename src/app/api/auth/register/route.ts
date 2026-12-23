@@ -4,61 +4,91 @@ import { prisma } from "@/lib/prisma";
 import {
   DEFAULT_OPENING_HOURS,
   getBarbershopPublicUrl,
-  isValidSlug,
-  slugifyBarbershopName,
 } from "@/lib/tenant";
 import { ADMIN_COOKIE_NAME, signAdminSession } from "@/lib/tokens";
 import { addDaysToDateStr } from "@/lib/subscription";
-import { getTodayDateBR, normalizePhone } from "@/lib/schedule";
+import { getTodayDateBR } from "@/lib/schedule";
+import { validateRegistrationFields } from "@/lib/validation";
+
+// Rate-limit em memória por IP (máximo 5 cadastros a cada 15 minutos)
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RATE_LIMIT_MAX = 5;
+const registerAttempts = new Map<string, number[]>();
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const prev = (registerAttempts.get(ip) || []).filter(
+    (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+  );
+  if (prev.length >= RATE_LIMIT_MAX) {
+    const oldest = prev[0];
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((RATE_LIMIT_WINDOW_MS - (now - oldest)) / 1000)
+    );
+    registerAttempts.set(ip, prev);
+    return { allowed: false, retryAfterSec };
+  }
+  prev.push(now);
+  registerAttempts.set(ip, prev);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(ip);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas de cadastro seguidas. Aguarde ${Math.ceil(
+            rate.retryAfterSec / 60
+          )} minuto(s) e tente novamente.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSec) },
+        }
+      );
+    }
+
     const body = await req.json();
     const barbershopName = String(body.barbershopName || "").trim();
     const ownerName = String(body.ownerName || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    const whatsappNumber = normalizePhone(String(body.whatsappNumber || ""));
+    const rawWhatsapp = String(body.whatsappNumber || "");
     const address = String(body.address || "").trim();
 
-    if (barbershopName.length < 3) {
-      return NextResponse.json(
-        { error: "O nome da barbearia deve ter pelo menos 3 caracteres." },
-        { status: 400 }
-      );
-    }
+    const validation = validateRegistrationFields({
+      barbershopName,
+      ownerName,
+      email,
+      password,
+      whatsappNumber: rawWhatsapp,
+      address,
+    });
 
-    if (ownerName.length < 2) {
-      return NextResponse.json(
-        { error: "Informe o seu nome." },
-        { status: 400 }
-      );
-    }
-
-    if (!email || !email.includes("@")) {
-      return NextResponse.json(
-        { error: "Informe um e-mail válido." },
-        { status: 400 }
-      );
-    }
-
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "A senha deve ter pelo menos 6 caracteres." },
-        { status: 400 }
-      );
-    }
-
-    const slug = slugifyBarbershopName(barbershopName);
-    if (!isValidSlug(slug)) {
+    if (!validation.valid) {
+      const firstError =
+        Object.values(validation.errors)[0] ||
+        "Verifique os campos destacados antes de continuar.";
       return NextResponse.json(
         {
-          error:
-            "Esse nome gera um subdomínio inválido ou reservado. Escolha outro nome para a barbearia.",
+          error: firstError,
+          fieldErrors: validation.errors,
         },
         { status: 400 }
       );
     }
+
+    const { slug, normalizedWhatsapp } = validation;
 
     // Unicidade de nome (case-insensitive) e slug
     const existingBarbershop = await prisma.barbershop.findFirst({
@@ -68,14 +98,16 @@ export async function POST(req: NextRequest) {
           { name: { equals: barbershopName, mode: "insensitive" } },
         ],
       },
-      select: { id: true, name: true, slug: true },
+      select: { id: true },
     });
 
     if (existingBarbershop) {
+      const msg =
+        "Já existe uma barbearia cadastrada com esse nome ou subdomínio. Escolha outro nome.";
       return NextResponse.json(
         {
-          error:
-            "Já existe uma barbearia cadastrada com esse nome ou subdomínio. Escolha outro nome.",
+          error: msg,
+          fieldErrors: { barbershopName: msg },
         },
         { status: 409 }
       );
@@ -87,8 +119,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (existingUser) {
+      const msg = "Este e-mail já está cadastrado. Faça login no painel.";
       return NextResponse.json(
-        { error: "Este e-mail já está cadastrado. Faça login no painel." },
+        {
+          error: msg,
+          fieldErrors: { email: msg },
+        },
         { status: 409 }
       );
     }
@@ -103,7 +139,7 @@ export async function POST(req: NextRequest) {
           slug,
           slogan: "Agende seu horário online com praticidade.",
           address,
-          whatsappNumber,
+          whatsappNumber: normalizedWhatsapp,
           whatsappProvider: "simulator",
           welcomeMessage: `Olá! Bem-vindo à *${barbershopName}* 💈\n\nPara agendar seu horário online, acesse o link abaixo:\n\n{{LINK}}`,
           slotDurationMin: 30,
@@ -134,7 +170,6 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Cria 1 barbeiro e 2 serviços iniciais para a barbearia já poder testar o agendamento
       await tx.barber.create({
         data: {
           barbershopId: barbershop.id,
@@ -154,7 +189,8 @@ export async function POST(req: NextRequest) {
           {
             barbershopId: barbershop.id,
             name: "Corte Masculino",
-            description: "Corte tradicional ou degradê com acabamento na navalha.",
+            description:
+              "Corte tradicional ou degradê com acabamento na navalha.",
             priceCents: 4500,
             durationMin: 30,
             sortOrder: 1,

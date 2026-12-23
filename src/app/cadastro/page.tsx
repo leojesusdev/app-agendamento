@@ -3,18 +3,21 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Globe, Scissors, Sparkles } from "lucide-react";
-
-function previewSlug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Circle,
+  Globe,
+  Scissors,
+  Sparkles,
+} from "lucide-react";
+import {
+  getPasswordChecks,
+  RegisterFieldErrors,
+  validateRegistrationFields,
+} from "@/lib/validation";
+import { slugifyBarbershopName } from "@/lib/tenant";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -26,14 +29,46 @@ export default function RegisterPage() {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
-  const slug = useMemo(() => previewSlug(barbershopName), [barbershopName]);
+  const slug = useMemo(
+    () => slugifyBarbershopName(barbershopName),
+    [barbershopName]
+  );
+  const pwdChecks = useMemo(() => getPasswordChecks(password), [password]);
   const rootDomain =
     process.env.NEXT_PUBLIC_ROOT_DOMAIN || "seudominio.com.br";
+
+  function clearFieldError(field: keyof RegisterFieldErrors) {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+
+    const validation = validateRegistrationFields({
+      barbershopName,
+      ownerName,
+      email,
+      password,
+      whatsappNumber,
+      address,
+    });
+
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      setError("Corrija os campos destacados abaixo para criar sua conta.");
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -50,6 +85,9 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.fieldErrors) {
+          setFieldErrors(data.fieldErrors);
+        }
         setError(data.error || "Não foi possível criar a conta.");
         return;
       }
@@ -94,7 +132,7 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
                 Nome da Barbearia *
@@ -102,15 +140,28 @@ export default function RegisterPage() {
               <input
                 type="text"
                 required
+                maxLength={60}
                 value={barbershopName}
-                onChange={(e) => setBarbershopName(e.target.value)}
+                onChange={(e) => {
+                  setBarbershopName(e.target.value);
+                  clearFieldError("barbershopName");
+                }}
                 placeholder="Ex: Barbearia Dom Pedro"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                  fieldErrors.barbershopName
+                    ? "border-red-500/70"
+                    : "border-zinc-800"
+                }`}
               />
-              {slug && (
-                <div className="mt-2 flex items-center gap-2 rounded-lg bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400">
-                  <Globe className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span className="truncate">
+              {fieldErrors.barbershopName && (
+                <p className="mt-1.5 text-xs text-red-400">
+                  {fieldErrors.barbershopName}
+                </p>
+              )}
+              {slug && !fieldErrors.barbershopName && (
+                <div className="mt-2 flex items-start gap-2 rounded-lg bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400">
+                  <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="break-all">
                     Subdomínio:{" "}
                     <strong className="text-amber-300">
                       {slug}.{rootDomain}
@@ -128,11 +179,22 @@ export default function RegisterPage() {
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
+                onChange={(e) => {
+                  setOwnerName(e.target.value);
+                  clearFieldError("ownerName");
+                }}
                 placeholder="Ex: João Silva"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                  fieldErrors.ownerName ? "border-red-500/70" : "border-zinc-800"
+                }`}
               />
+              {fieldErrors.ownerName && (
+                <p className="mt-1.5 text-xs text-red-400">
+                  {fieldErrors.ownerName}
+                </p>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -143,11 +205,22 @@ export default function RegisterPage() {
                 <input
                   type="email"
                   required
+                  maxLength={120}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError("email");
+                  }}
                   placeholder="voce@barbearia.com"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                    fieldErrors.email ? "border-red-500/70" : "border-zinc-800"
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -157,12 +230,56 @@ export default function RegisterPage() {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  maxLength={72}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError("password");
+                  }}
+                  placeholder="Mínimo 8 caracteres"
+                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                    fieldErrors.password
+                      ? "border-red-500/70"
+                      : "border-zinc-800"
+                  }`}
                 />
+                {fieldErrors.password && (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    {fieldErrors.password}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Requisitos da senha */}
+            <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                Requisitos da senha
+              </p>
+              <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+                {[
+                  { ok: pwdChecks.minLength, label: "Mínimo de 8 caracteres" },
+                  { ok: pwdChecks.hasLetter, label: "Pelo menos 1 letra" },
+                  { ok: pwdChecks.hasNumber, label: "Pelo menos 1 número" },
+                  {
+                    ok: pwdChecks.notWeak,
+                    label: "Sem sequências óbvias (12345)",
+                  },
+                ].map((req) => (
+                  <div
+                    key={req.label}
+                    className={`flex items-center gap-1.5 ${
+                      req.ok ? "text-emerald-400" : "text-zinc-500"
+                    }`}
+                  >
+                    {req.ok ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Circle className="h-3 w-3 shrink-0" />
+                    )}
+                    <span>{req.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -173,11 +290,25 @@ export default function RegisterPage() {
                 </label>
                 <input
                   type="tel"
+                  inputMode="tel"
+                  maxLength={20}
                   value={whatsappNumber}
-                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  onChange={(e) => {
+                    setWhatsappNumber(e.target.value);
+                    clearFieldError("whatsappNumber");
+                  }}
                   placeholder="(11) 99999-9999"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                    fieldErrors.whatsappNumber
+                      ? "border-red-500/70"
+                      : "border-zinc-800"
+                  }`}
                 />
+                {fieldErrors.whatsappNumber && (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    {fieldErrors.whatsappNumber}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -186,11 +317,22 @@ export default function RegisterPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={160}
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    clearFieldError("address");
+                  }}
                   placeholder="Rua, nº, Bairro"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                    fieldErrors.address ? "border-red-500/70" : "border-zinc-800"
+                  }`}
                 />
+                {fieldErrors.address && (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    {fieldErrors.address}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -208,7 +350,10 @@ export default function RegisterPage() {
 
           <p className="mt-6 text-center text-xs text-zinc-400">
             Já tem uma conta?{" "}
-            <Link href="/admin" className="font-semibold text-amber-400 hover:underline">
+            <Link
+              href="/admin"
+              className="font-semibold text-amber-400 hover:underline"
+            >
               Entrar no painel
             </Link>
           </p>
