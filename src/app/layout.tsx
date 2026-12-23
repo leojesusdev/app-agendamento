@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { Bitter, Inter } from "next/font/google";
+import { Lora, Merriweather } from "next/font/google";
 import "./globals.css";
 
-const bitter = Bitter({
+const merriweather = Merriweather({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["700", "900"],
   variable: "--font-display",
   display: "swap",
 });
 
-const inter = Inter({
+const lora = Lora({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
@@ -31,7 +31,7 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${bitter.variable} ${inter.variable}`}
+      className={`${merriweather.variable} ${lora.variable}`}
     >
       <head>
         <script
