@@ -20,9 +20,11 @@ export interface SubscriptionInfo {
   planName: string;
   amountCents: number;
   graceDays: number;
+  trialEndsAt?: string | null;
+  trialDaysRemaining?: number;
   nextDueDate: string;
   lastPaidAt: string | null;
-  status: "ACTIVE" | "GRACE_PERIOD" | "BLOCKED";
+  status: "TRIAL" | "ACTIVE" | "GRACE_PERIOD" | "BLOCKED";
   daysOverdue: number;
   daysUntilDue: number;
   graceDaysRemaining: number;
@@ -217,6 +219,12 @@ export default function SubscriptionTab({
   if (!subscription) return null;
 
   const statusMeta = {
+    TRIAL: {
+      label: "Período de Teste Grátis (14 dias)",
+      cls: "bg-sky-500/15 border-sky-500/40 text-sky-200",
+      icon: Clock,
+      desc: `Seu teste gratuito termina em ${formatDateBR(subscription.nextDueDate)} (${subscription.trialDaysRemaining ?? subscription.daysUntilDue} dia(s) restante(s)). Ative sua assinatura abaixo para continuar sem interrupções.`,
+    },
     ACTIVE: {
       label: "Assinatura Ativa",
       cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",

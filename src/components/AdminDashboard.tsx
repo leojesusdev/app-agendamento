@@ -95,6 +95,7 @@ interface OpeningDay {
 
 interface ConfigData {
   slug?: string;
+  publicUrl?: string;
   name: string;
   slogan: string;
   address: string;
@@ -103,6 +104,11 @@ interface ConfigData {
   welcomeMessage: string;
   cancelNoticeHours: number;
   whatsappProvider: string;
+  whatsappApiUrl?: string | null;
+  whatsappApiKey?: string | null;
+  whatsappInstance?: string | null;
+  whatsappMetaToken?: string | null;
+  whatsappMetaPhoneId?: string | null;
   openingHours: Record<string, OpeningDay>;
 }
 
@@ -795,7 +801,7 @@ export default function AdminDashboard() {
                 ? "Cadastre seu e-mail e senha de administrador para começar"
                 : authMode === "forgot"
                 ? "Informe seu e-mail cadastrado para receber o link de redefinição"
-                : "Barbearia Navalha & Brasa"}
+                : "AgendaBarber"}
             </p>
           </div>
 
@@ -1003,13 +1009,29 @@ export default function AdminDashboard() {
             )}
             <div>
               <h1 className="font-serif font-bold text-base sm:text-lg leading-tight">
-                {config?.name || "Navalha & Brasa"} • Admin
+                {config?.name || "AgendaBarber"} • Admin
               </h1>
               <p className="text-[11px] text-zinc-400">{user.email}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            {config?.slug && (
+              <button
+                type="button"
+                onClick={() => {
+                  const url =
+                    config.publicUrl ||
+                    `${window.location.origin}/b/${config.slug}`;
+                  navigator.clipboard?.writeText(url);
+                  showToast("Link da barbearia copiado!");
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-amber-300 border border-amber-500/30 transition"
+                title="Copiar link público de agendamento"
+              >
+                Copiar Link
+              </button>
+            )}
             <Link
               href={config?.slug ? `/b/${config.slug}` : "/"}
               className="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition"
@@ -1082,6 +1104,29 @@ export default function AdminDashboard() {
           })}
         </div>
       </header>
+
+      {/* Trial 14-Day Banner */}
+      {subscription && subscription.status === "TRIAL" && (
+        <div className="bg-sky-950/60 border-b border-sky-500/40 px-4 py-3">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-sky-100">
+            <div className="flex items-center gap-2.5">
+              <CreditCard className="w-4 h-4 text-sky-400 shrink-0" />
+              <span>
+                <strong>Período de teste grátis:</strong> restam{" "}
+                <strong>{subscription.trialDaysRemaining ?? subscription.daysUntilDue} dia(s)</strong>{" "}
+                para aproveitar todos os recursos sem custo.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("subscription")}
+              className="self-start sm:self-center px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-semibold shrink-0 transition"
+            >
+              Ativar Plano (R$ 49,99/mês)
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Subscription Grace Period / Blocked Banner */}
       {subscription && subscription.status === "GRACE_PERIOD" && (
@@ -2441,6 +2486,130 @@ export default function AdminDashboard() {
                 }
                 className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
               />
+            </div>
+
+            {/* WhatsApp Individual da Barbearia */}
+            <div className="border-t border-zinc-800 pt-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  WhatsApp Individual da Barbearia
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Escolha como sua barbearia envia confirmações e responde clientes automaticamente.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { id: "simulator", label: "Simulador (Testes Grátis)" },
+                  { id: "evolution", label: "Evolution API (WhatsApp Próprio)" },
+                  { id: "meta", label: "Meta Cloud API (Oficial)" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      setConfig({ ...config, whatsappProvider: opt.id })
+                    }
+                    className={`px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition ${
+                      config.whatsappProvider === opt.id
+                        ? "border-[#D97706] bg-[#D97706]/15 text-amber-200"
+                        : "border-zinc-700 bg-[#121212] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {config.whatsappProvider === "evolution" && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      URL da Evolution API
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://evo.seudominio.com"
+                      value={config.whatsappApiUrl || ""}
+                      onChange={(e) =>
+                        setConfig({ ...config, whatsappApiUrl: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      API Key (Token)
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Sua API Key"
+                      value={config.whatsappApiKey || ""}
+                      onChange={(e) =>
+                        setConfig({ ...config, whatsappApiKey: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Nome da Instância
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={config.slug || "minha-barbearia"}
+                      value={config.whatsappInstance || ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          whatsappInstance: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {config.whatsappProvider === "meta" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Meta Access Token
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="EAAG..."
+                      value={config.whatsappMetaToken || ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          whatsappMetaToken: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Phone Number ID
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="123456789012345"
+                      value={config.whatsappMetaPhoneId || ""}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          whatsappMetaPhoneId: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <button

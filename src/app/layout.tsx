@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Barbearia Navalha & Brasa — Agendamento Online",
+  title: "AgendaBarber — Plataforma de Agendamento para Barbearias",
   description:
-    "Tradição no fio, precisão no corte. Agende seu horário na Barbearia Navalha & Brasa.",
+    "Sistema SaaS completo de agendamento online, gestão financeira e WhatsApp individual para barbearias.",
 };
 
 export default function RootLayout({

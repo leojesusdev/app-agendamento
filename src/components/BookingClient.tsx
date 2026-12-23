@@ -308,7 +308,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#121212] text-[#F4F4F5] gap-3">
         <div className="w-10 h-10 rounded-full border-2 border-[#D97706] border-t-transparent animate-spin" />
-        <p className="text-sm text-zinc-400">Carregando Navalha &amp; Brasa...</p>
+        <p className="text-sm text-zinc-400">Carregando barbearia...</p>
       </div>
     );
   }
@@ -443,7 +443,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               )}
               <div>
                 <h1 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#F4F4F5]">
-                  {config?.name || "Barbearia Navalha & Brasa"}
+                  {config?.name || "Barbearia"}
                 </h1>
                 <p className="text-xs text-[#D97706] italic">
                   {config?.slogan || "Tradição no fio, precisão no corte."}
