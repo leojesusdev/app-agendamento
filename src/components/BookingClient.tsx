@@ -480,18 +480,6 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         <div className="relative max-w-2xl mx-auto px-4 pt-4 pb-6">
           <div className="flex items-center justify-end gap-2 mb-5">
             <ThemeToggle className="!bg-[#1E1B18]/85 !border-[#4E4740] !text-[#F5F2ED]" />
-            {config?.whatsappNumber && (
-              <a
-                href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, "")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Falar no WhatsApp"
-                className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#34D399] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>WhatsApp</span>
-              </a>
-            )}
             <Link
               href="/admin"
               title="Painel Administrativo"
