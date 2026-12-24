@@ -214,6 +214,37 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
   const [waSession, setWaSession] = useState<WhatsAppSession | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = (event: PopStateEvent) => {
+      const targetStep = event.state?.bookingStep;
+      if (
+        targetStep === 1 ||
+        targetStep === 2 ||
+        targetStep === 3 ||
+        targetStep === 4
+      ) {
+        setStep(targetStep);
+      } else {
+        setStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3 | 4) : 1));
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigateStep(next: 1 | 2 | 3 | 4) {
+    setStep(next);
+    if (typeof window !== "undefined") {
+      window.history.pushState({ bookingStep: next }, "");
+    }
+  }
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [selectedBarberId, setSelectedBarberId] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -765,7 +796,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                     type="button"
                     onClick={() => {
                       setSelectedBarberId(barber.id);
-                      setStep(3);
+                      navigateStep(3);
                     }}
                     className={`w-full text-left p-4 rounded-2xl border transition flex items-start gap-4 ${
                       selected
@@ -924,7 +955,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                         onClick={() => {
                           if (!isAvailable) return;
                           setSelectedTime(slot);
-                          setStep(4);
+                          navigateStep(4);
                         }}
                         className={`min-h-[48px] px-2 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
                           isSelected
@@ -1138,7 +1169,9 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                     {formatPrice(totalPriceCents)}
                   </p>
                   <p className="text-[var(--md-on-surface-variant)]">
-                    {selectedServiceIds.length} serviço(s) • {totalDurationMin} min
+                    {selectedServiceIds.length}{" "}
+                    {selectedServiceIds.length === 1 ? "serviço" : "serviços"} •{" "}
+                    {totalDurationMin} min
                   </p>
                 </div>
               </div>
@@ -1150,7 +1183,9 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                       {formatPrice(totalPriceCents)}
                     </p>
                     <p className="text-[var(--md-on-surface-variant)] text-xs">
-                      {selectedServiceIds.length} serviço(s) • {totalDurationMin} min
+                      {selectedServiceIds.length}{" "}
+                      {selectedServiceIds.length === 1 ? "serviço" : "serviços"} •{" "}
+                      {totalDurationMin} min
                     </p>
                   </>
                 ) : (
@@ -1165,7 +1200,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               <button
                 type="button"
                 disabled={selectedServiceIds.length === 0}
-                onClick={() => setStep(2)}
+                onClick={() => navigateStep(2)}
                 className="min-h-[48px] px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-40 disabled:cursor-not-allowed text-[#1A1308] font-bold text-sm flex items-center gap-1.5 transition shrink-0"
               >
                 Escolher Barbeiro
@@ -1183,7 +1218,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               <button
                 type="button"
                 disabled={!selectedTime}
-                onClick={() => setStep(4)}
+                onClick={() => navigateStep(4)}
                 className="min-h-[48px] px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-40 disabled:cursor-not-allowed text-[#1A1308] font-bold text-sm flex items-center gap-1.5 transition shrink-0"
               >
                 Continuar

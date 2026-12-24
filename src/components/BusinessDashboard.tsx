@@ -528,7 +528,11 @@ export default function BusinessDashboard() {
                   {data.highlights.peakHour.hour}
                 </p>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  {data.highlights.peakHour.count} agendamento(s) neste horário
+                  {data.highlights.peakHour.count}{" "}
+                  {data.highlights.peakHour.count === 1
+                    ? "agendamento"
+                    : "agendamentos"}{" "}
+                  neste horário
                 </p>
               </>
             ) : (

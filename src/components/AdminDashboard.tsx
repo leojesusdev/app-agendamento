@@ -400,6 +400,12 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [tab]);
+
+  useEffect(() => {
     if (user) {
       loadAllData();
     }
@@ -648,12 +654,18 @@ export default function AdminDashboard() {
   }
 
   async function toggleServiceActive(svc: Service) {
+    const nextActive = !svc.active;
     const res = await fetch(`/api/admin/services/${svc.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: !svc.active }),
+      body: JSON.stringify({ active: nextActive }),
     });
     if (res.ok) {
+      setServices((prev) =>
+        prev.map((item) =>
+          item.id === svc.id ? { ...item, active: nextActive } : item
+        )
+      );
       showToast(svc.active ? "Serviço pausado." : "Serviço reativado.");
       loadAllData();
     } else {
@@ -792,12 +804,18 @@ export default function AdminDashboard() {
   }
 
   async function toggleBarberActive(barber: Barber) {
+    const nextActive = !barber.active;
     const res = await fetch(`/api/admin/barbers/${barber.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: !barber.active }),
+      body: JSON.stringify({ active: nextActive }),
     });
     if (res.ok) {
+      setBarbers((prev) =>
+        prev.map((item) =>
+          item.id === barber.id ? { ...item, active: nextActive } : item
+        )
+      );
       showToast(barber.active ? "Barbeiro desativado." : "Barbeiro reativado.");
       loadAllData();
     } else {
@@ -1413,7 +1431,7 @@ export default function AdminDashboard() {
         {/* M3 Main Navigation */}
         <nav
           aria-label="Menu principal do painel"
-          className="max-w-6xl mx-auto px-4 flex gap-1.5 overflow-x-auto pb-2.5"
+          className="max-w-6xl mx-auto px-4 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible pb-2.5"
         >
           {[
             { id: "dashboard", label: "Dashboard", icon: BarChart3, alwaysAllowed: false },
@@ -1440,7 +1458,7 @@ export default function AdminDashboard() {
                     ? "Bloqueado por pendência na assinatura — regularize na aba Assinatura"
                     : undefined
                 }
-                className={`min-h-[48px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 shrink-0 border transition ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shrink-0 border transition ${
                   isLocked
                     ? "border-transparent text-zinc-500 cursor-not-allowed opacity-50"
                     : active
@@ -1691,7 +1709,7 @@ export default function AdminDashboard() {
                       </span>
                     )}
                     <span>{b.name}</span>
-                    {filterBarberId === "all" && (
+                    {(filterBarberId === "all" || active) && (
                       <span className="px-1.5 py-0.5 rounded-md bg-[#121212] text-[10px] text-[#D97706] font-bold">
                         {count}
                       </span>
