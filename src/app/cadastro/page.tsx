@@ -26,6 +26,8 @@ export default function RegisterPage() {
   const [ownerName, setOwnerName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
@@ -57,6 +59,7 @@ export default function RegisterPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setConfirmPasswordError("");
 
     const validation = validateRegistrationFields({
       barbershopName,
@@ -67,13 +70,22 @@ export default function RegisterPage() {
       address,
     });
 
-    if (!validation.valid) {
+    let confirmErr = "";
+    if (!confirmPassword) {
+      confirmErr = "Confirme sua senha.";
+    } else if (confirmPassword !== password) {
+      confirmErr = "As senhas não coincidem.";
+    }
+
+    if (!validation.valid || confirmErr) {
       setFieldErrors(validation.errors);
+      setConfirmPasswordError(confirmErr);
       setError("Corrija os campos destacados abaixo para criar sua conta.");
       return;
     }
 
     setFieldErrors({});
+    setConfirmPasswordError("");
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -205,32 +217,32 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  E-mail de Acesso *
-                </label>
-                <input
-                  type="email"
-                  required
-                  maxLength={120}
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    clearFieldError("email");
-                  }}
-                  placeholder="voce@barbearia.com"
-                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
-                    fieldErrors.email ? "border-red-500/70" : "border-zinc-800"
-                  }`}
-                />
-                {fieldErrors.email && (
-                  <p className="mt-1.5 text-xs text-red-400">
-                    {fieldErrors.email}
-                  </p>
-                )}
-              </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                E-mail de Acesso *
+              </label>
+              <input
+                type="email"
+                required
+                maxLength={120}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearFieldError("email");
+                }}
+                placeholder="voce@barbearia.com"
+                className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                  fieldErrors.email ? "border-red-500/70" : "border-zinc-800"
+                }`}
+              />
+              {fieldErrors.email && (
+                <p className="mt-1.5 text-xs text-red-400">
+                  {fieldErrors.email}
+                </p>
+              )}
+            </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   Senha *
@@ -243,6 +255,7 @@ export default function RegisterPage() {
                   onChange={(e) => {
                     setPassword(e.target.value);
                     clearFieldError("password");
+                    if (confirmPasswordError) setConfirmPasswordError("");
                   }}
                   placeholder="Mínimo 8 caracteres"
                   className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
@@ -256,6 +269,45 @@ export default function RegisterPage() {
                     {fieldErrors.password}
                   </p>
                 )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  Confirmar Senha *
+                </label>
+                <input
+                  type="password"
+                  required
+                  maxLength={72}
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (confirmPasswordError) setConfirmPasswordError("");
+                  }}
+                  placeholder="Repita a senha"
+                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                    confirmPasswordError ||
+                    (confirmPassword.length > 0 && confirmPassword !== password)
+                      ? "border-red-500/70"
+                      : confirmPassword.length > 0 && confirmPassword === password
+                      ? "border-emerald-500/70"
+                      : "border-zinc-800"
+                  }`}
+                />
+                {confirmPasswordError ? (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    {confirmPasswordError}
+                  </p>
+                ) : confirmPassword.length > 0 && confirmPassword !== password ? (
+                  <p className="mt-1.5 text-xs text-red-400">
+                    As senhas não coincidem.
+                  </p>
+                ) : confirmPassword.length > 0 && confirmPassword === password ? (
+                  <p className="mt-1.5 text-xs text-emerald-400 flex items-center gap-1">
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    Senhas conferem
+                  </p>
+                ) : null}
               </div>
             </div>
 
