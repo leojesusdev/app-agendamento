@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { Flame, Lock, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
+import { Flame, Lock, CheckCircle2, XCircle, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { validatePassword } from "@/lib/validation";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -17,6 +17,8 @@ export default function ResetPasswordPage({
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -143,32 +145,64 @@ export default function ResetPasswordPage({
 
             <div>
               <label className="block text-xs text-zinc-300 font-medium mb-1">
-                Nova Senha (mín. 6 caracteres)
+                Nova Senha (mín. 8 caracteres)
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="••••••••"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  placeholder="••••••••"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full min-h-[48px] pl-3.5 pr-12 py-2.5 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  aria-label={showNewPassword ? "Ocultar nova senha" : "Mostrar nova senha"}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-amber-400 transition"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <div>
               <label className="block text-xs text-zinc-300 font-medium mb-1">
                 Confirmar Nova Senha
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full min-h-[48px] pl-3.5 pr-12 py-2.5 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  aria-label={
+                    showConfirmPassword
+                      ? "Ocultar confirmação de senha"
+                      : "Mostrar confirmação de senha"
+                  }
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-amber-400 transition"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button

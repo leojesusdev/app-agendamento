@@ -8,6 +8,8 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  Eye,
+  EyeOff,
   Globe,
   Scissors,
   Sparkles,
@@ -27,6 +29,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [address, setAddress] = useState("");
@@ -247,23 +251,37 @@ export default function RegisterPage() {
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   Senha *
                 </label>
-                <input
-                  type="password"
-                  required
-                  maxLength={72}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    clearFieldError("password");
-                    if (confirmPasswordError) setConfirmPasswordError("");
-                  }}
-                  placeholder="Mínimo 8 caracteres"
-                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
-                    fieldErrors.password
-                      ? "border-red-500/70"
-                      : "border-zinc-800"
-                  }`}
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    maxLength={72}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError("password");
+                      if (confirmPasswordError) setConfirmPasswordError("");
+                    }}
+                    placeholder="Mínimo 8 caracteres"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 pl-4 pr-12 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      fieldErrors.password
+                        ? "border-red-500/70"
+                        : "border-zinc-800"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-amber-400 transition"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
                 {fieldErrors.password && (
                   <p className="mt-1.5 text-xs text-red-400">
                     {fieldErrors.password}
@@ -275,25 +293,43 @@ export default function RegisterPage() {
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   Confirmar Senha *
                 </label>
-                <input
-                  type="password"
-                  required
-                  maxLength={72}
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (confirmPasswordError) setConfirmPasswordError("");
-                  }}
-                  placeholder="Repita a senha"
-                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
-                    confirmPasswordError ||
-                    (confirmPassword.length > 0 && confirmPassword !== password)
-                      ? "border-red-500/70"
-                      : confirmPassword.length > 0 && confirmPassword === password
-                      ? "border-emerald-500/70"
-                      : "border-zinc-800"
-                  }`}
-                />
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    required
+                    maxLength={72}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (confirmPasswordError) setConfirmPasswordError("");
+                    }}
+                    placeholder="Repita a senha"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 pl-4 pr-12 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      confirmPasswordError ||
+                      (confirmPassword.length > 0 && confirmPassword !== password)
+                        ? "border-red-500/70"
+                        : confirmPassword.length > 0 && confirmPassword === password
+                        ? "border-emerald-500/70"
+                        : "border-zinc-800"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={
+                      showConfirmPassword
+                        ? "Ocultar confirmação de senha"
+                        : "Mostrar confirmação de senha"
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-amber-400 transition"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
                 {confirmPasswordError ? (
                   <p className="mt-1.5 text-xs text-red-400">
                     {confirmPasswordError}

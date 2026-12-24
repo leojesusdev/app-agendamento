@@ -27,6 +27,8 @@ import {
   CreditCard,
   Headphones,
   AlertTriangle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
@@ -164,6 +166,7 @@ export default function AdminDashboard() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [setupName, setSetupName] = useState("");
   const [setupConfirmPassword, setSetupConfirmPassword] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
@@ -1116,17 +1119,31 @@ export default function AdminDashboard() {
                     Esqueci minha senha
                   </button>
                 </div>
-                <input
-                  id="admin-login-password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/40 text-base"
-                />
+                <div className="relative">
+                  <input
+                    id="admin-login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full min-h-[48px] pl-4 pr-12 py-3 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/40 text-base"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-[#F59E0B] transition"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
               <button
                 type="submit"

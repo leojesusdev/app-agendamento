@@ -6,6 +6,8 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   LogOut,
   MessageSquare,
   Plus,
@@ -75,6 +77,7 @@ export default function SuperAdminPage() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -294,15 +297,29 @@ export default function SuperAdminPage() {
               >
                 Senha
               </label>
-              <input
-                id="super-password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Sua senha"
-                className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
-              />
+              <div className="relative">
+                <input
+                  id="super-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Sua senha"
+                  className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 pl-4 pr-12 py-3 text-base text-white caret-[#F59E0B] outline-none focus:border-amber-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-amber-400 transition"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
