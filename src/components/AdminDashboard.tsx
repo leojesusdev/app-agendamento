@@ -29,6 +29,8 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  Pause,
+  Play,
 } from "lucide-react";
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
@@ -194,6 +196,8 @@ export default function AdminDashboard() {
     undoAppointmentId?: string;
   } | null>(null);
   const [confirmCancelApptId, setConfirmCancelApptId] = useState<string | null>(null);
+  const [confirmDeleteSvcId, setConfirmDeleteSvcId] = useState<string | null>(null);
+  const [deletingSvcId, setDeletingSvcId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   // Data
@@ -609,8 +613,34 @@ export default function AdminDashboard() {
       body: JSON.stringify({ active: !svc.active }),
     });
     if (res.ok) {
-      showToast(svc.active ? "Serviço desativado." : "Serviço ativado.");
+      showToast(svc.active ? "Serviço pausado." : "Serviço reativado.");
       loadAllData();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || "Erro ao atualizar status do serviço.", "err");
+    }
+  }
+
+  async function handleDeleteService(svc: Service) {
+    setDeletingSvcId(svc.id);
+    try {
+      const res = await fetch(`/api/admin/services/${svc.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setConfirmDeleteSvcId(null);
+        showToast(
+          data.softDeleted
+            ? data.message || "Serviço pausado pois possui agendamentos vinculados."
+            : "Serviço excluído com sucesso."
+        );
+        loadAllData();
+      } else {
+        showToast(data.error || "Erro ao excluir serviço.", "err");
+      }
+    } finally {
+      setDeletingSvcId(null);
     }
   }
 
@@ -1894,50 +1924,112 @@ export default function AdminDashboard() {
                   );
                 }
 
+                const isConfirmingDelete = confirmDeleteSvcId === svc.id;
+                const isDeleting = deletingSvcId === svc.id;
+
                 return (
                   <div
                     key={svc.id}
-                    className={`bg-[#27272A] border rounded-2xl p-4 flex items-center justify-between gap-4 ${
-                      svc.active ? "border-zinc-800" : "border-zinc-800/50 opacity-60"
+                    className={`bg-[#27272A] border rounded-2xl p-4 space-y-3 ${
+                      svc.active ? "border-zinc-800" : "border-amber-500/30 opacity-80"
                     }`}
                   >
-                    <div>
-                      <h3 className="font-semibold text-sm sm:text-base">{svc.name}</h3>
-                      <p className="text-xs text-zinc-400 mt-0.5">{svc.description}</p>
-                      <p className="text-xs mt-2">
-                        <span className="font-bold text-[#D97706]">
-                          {formatPrice(svc.priceCents)}
-                        </span>{" "}
-                        • {svc.durationMin} min
-                        {svc.costCents > 0 && (
-                          <span className="text-zinc-400">
-                            {" "}
-                            • Custo: {formatPrice(svc.costCents)}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-semibold text-sm sm:text-base">{svc.name}</h3>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                              svc.active
+                                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                                : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                            }`}
+                          >
+                            {svc.active ? "Ativo" : "Pausado"}
                           </span>
-                        )}
-                      </p>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-0.5">{svc.description}</p>
+                        <p className="text-xs mt-2">
+                          <span className="font-bold text-[#D97706]">
+                            {formatPrice(svc.priceCents)}
+                          </span>{" "}
+                          • {svc.durationMin} min
+                          {svc.costCents > 0 && (
+                            <span className="text-zinc-400">
+                              {" "}
+                              • Custo: {formatPrice(svc.costCents)}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditService(svc)}
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleServiceActive(svc)}
+                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition ${
+                            svc.active
+                              ? "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                              : "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+                          }`}
+                        >
+                          {svc.active ? (
+                            <>
+                              <Pause className="w-3.5 h-3.5" />
+                              Pausar
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5" />
+                              Reativar
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmDeleteSvcId(isConfirmingDelete ? null : svc.id)
+                          }
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-red-300 text-xs font-semibold flex items-center gap-1.5 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Excluir
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEditService(svc)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1 transition"
-                      >
-                        <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleServiceActive(svc)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                          svc.active
-                            ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-red-500/15 hover:border-red-500/40 hover:text-red-300"
-                            : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-emerald-300"
-                        }`}
-                      >
-                        {svc.active ? "Ativo" : "Inativo"}
-                      </button>
-                    </div>
+
+                    {isConfirmingDelete && (
+                      <div className="pt-3 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <p className="text-red-300">
+                          Deseja realmente excluir <strong>{svc.name}</strong>?
+                        </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteService(svc)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold transition"
+                          >
+                            {isDeleting ? "Excluindo..." : "Sim, excluir"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteSvcId(null)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
