@@ -198,6 +198,16 @@ export default function AdminDashboard() {
   const [confirmCancelApptId, setConfirmCancelApptId] = useState<string | null>(null);
   const [confirmDeleteSvcId, setConfirmDeleteSvcId] = useState<string | null>(null);
   const [deletingSvcId, setDeletingSvcId] = useState<string | null>(null);
+  const [confirmDeleteBarberId, setConfirmDeleteBarberId] = useState<string | null>(null);
+  const [deletingBarberId, setDeletingBarberId] = useState<string | null>(null);
+  const [pauseBarberId, setPauseBarberId] = useState<string | null>(null);
+  const [pauseBarberForm, setPauseBarberForm] = useState({
+    date: getTodayStr(),
+    startTime: "09:00",
+    endTime: "19:00",
+    reason: "",
+  });
+  const [savingBarberPause, setSavingBarberPause] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   // Data
@@ -757,8 +767,85 @@ export default function AdminDashboard() {
       body: JSON.stringify({ active: !barber.active }),
     });
     if (res.ok) {
-      showToast(barber.active ? "Barbeiro desativado." : "Barbeiro ativado.");
+      showToast(barber.active ? "Barbeiro desativado." : "Barbeiro reativado.");
       loadAllData();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || "Erro ao atualizar status do barbeiro.", "err");
+    }
+  }
+
+  async function handleDeleteBarber(barber: Barber) {
+    setDeletingBarberId(barber.id);
+    try {
+      const res = await fetch(`/api/admin/barbers/${barber.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setConfirmDeleteBarberId(null);
+        showToast(
+          data.softDeleted
+            ? data.message || "Barbeiro desativado pois possui agendamentos no histórico."
+            : "Barbeiro excluído com sucesso."
+        );
+        loadAllData();
+      } else {
+        showToast(data.error || "Erro ao excluir barbeiro.", "err");
+      }
+    } finally {
+      setDeletingBarberId(null);
+    }
+  }
+
+  function openBarberPause(barber: Barber) {
+    if (pauseBarberId === barber.id) {
+      setPauseBarberId(null);
+      return;
+    }
+    setConfirmDeleteBarberId(null);
+    setPauseBarberId(barber.id);
+    setPauseBarberForm({
+      date: getTodayStr(),
+      startTime: barber.workStart || "09:00",
+      endTime: barber.workEnd || "19:00",
+      reason: "",
+    });
+  }
+
+  async function handleSaveBarberPause(e: React.FormEvent, barberId: string) {
+    e.preventDefault();
+    if (!pauseBarberForm.date) {
+      showToast("Selecione a data da ausência.", "err");
+      return;
+    }
+    if (pauseBarberForm.startTime >= pauseBarberForm.endTime) {
+      showToast("O horário de término deve ser maior que o de início.", "err");
+      return;
+    }
+    setSavingBarberPause(true);
+    try {
+      const res = await fetch("/api/admin/blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          barberId,
+          date: pauseBarberForm.date,
+          startTime: pauseBarberForm.startTime,
+          endTime: pauseBarberForm.endTime,
+          reason: pauseBarberForm.reason.trim() || "Ausência / Pausa",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setPauseBarberId(null);
+        showToast("Pausa / ausência registrada na agenda do barbeiro!");
+        loadAllData();
+      } else {
+        showToast(data.error || "Erro ao registrar pausa.", "err");
+      }
+    } finally {
+      setSavingBarberPause(false);
     }
   }
 
@@ -2345,62 +2432,309 @@ export default function AdminDashboard() {
                     );
                   }
 
+                  const isConfirmingDelete = confirmDeleteBarberId === b.id;
+                  const isDeleting = deletingBarberId === b.id;
+                  const isPausing = pauseBarberId === b.id;
+                  const barberPauses = blocks.filter((bl) => bl.barberId === b.id);
+
                   return (
                     <div
                       key={b.id}
-                      className={`bg-[#27272A] border rounded-2xl p-4 flex items-start justify-between gap-4 ${
-                        b.active ? "border-zinc-800" : "border-zinc-800/50 opacity-60"
+                      className={`bg-[#27272A] border rounded-2xl p-4 space-y-3 ${
+                        b.active ? "border-zinc-800" : "border-amber-500/30 opacity-80"
                       }`}
                     >
-                      <div className="flex items-start gap-3.5">
-                        {b.photoUrl ? (
-                          <img
-                            src={b.photoUrl}
-                            alt={b.name}
-                            className="w-14 h-14 rounded-full object-cover border-2 border-[#D97706]/70 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#D97706]/30 to-[#121212] border border-[#D97706]/60 flex items-center justify-center font-serif font-bold text-base text-[#D97706] shrink-0">
-                            {getInitials(b.name)}
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          {b.photoUrl ? (
+                            <img
+                              src={b.photoUrl}
+                              alt={b.name}
+                              className="w-14 h-14 rounded-full object-cover border-2 border-[#D97706]/70 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#D97706]/30 to-[#121212] border border-[#D97706]/60 flex items-center justify-center font-serif font-bold text-base text-[#D97706] shrink-0">
+                              {getInitials(b.name)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-semibold text-base">{b.name}</h3>
+                              <span
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                  b.active
+                                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                                }`}
+                              >
+                                {b.active ? "Ativo" : "Inativo"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#D97706]">{b.specialty}</p>
+                            <p className="text-xs text-zinc-400 mt-1">{b.bio}</p>
+                            <p className="text-xs text-zinc-300 mt-2 flex items-center gap-1.5 flex-wrap">
+                              <Clock className="w-3.5 h-3.5 text-[#D97706]" />
+                              Turno {b.workStart}–{b.workEnd}
+                              {b.breakStart && b.breakEnd
+                                ? ` • Pausa ${b.breakStart}–${b.breakEnd}`
+                                : ""}
+                              <span className="text-emerald-400 font-medium">
+                                • Comissão {b.commissionPct || 0}%
+                              </span>
+                            </p>
                           </div>
-                        )}
-                        <div>
-                          <h3 className="font-semibold text-base">{b.name}</h3>
-                          <p className="text-xs text-[#D97706]">{b.specialty}</p>
-                          <p className="text-xs text-zinc-400 mt-1">{b.bio}</p>
-                          <p className="text-xs text-zinc-300 mt-2 flex items-center gap-1.5 flex-wrap">
-                            <Clock className="w-3.5 h-3.5 text-[#D97706]" />
-                            Turno {b.workStart}–{b.workEnd}
-                            {b.breakStart && b.breakEnd
-                              ? ` • Pausa ${b.breakStart}–${b.breakEnd}`
-                              : ""}
-                            <span className="text-emerald-400 font-medium">
-                              • Comissão {b.commissionPct || 0}%
-                            </span>
-                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => startEditBarber(b)}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openBarberPause(b)}
+                            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition ${
+                              isPausing
+                                ? "bg-[#D97706]/25 border-[#D97706] text-amber-200"
+                                : "bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/35 text-sky-300"
+                            }`}
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            Pausa / Ausência
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleBarberActive(b)}
+                            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition ${
+                              b.active
+                                ? "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                                : "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+                            }`}
+                          >
+                            {b.active ? (
+                              <>
+                                <Pause className="w-3.5 h-3.5" />
+                                Desativar
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-3.5 h-3.5" />
+                                Reativar
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPauseBarberId(null);
+                              setConfirmDeleteBarberId(
+                                isConfirmingDelete ? null : b.id
+                              );
+                            }}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-red-300 text-xs font-semibold flex items-center gap-1.5 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Excluir
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => startEditBarber(b)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#121212] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1 transition"
+
+                      {/* Pausas / ausências registradas para este barbeiro */}
+                      {barberPauses.length > 0 && (
+                        <div className="pt-2.5 border-t border-zinc-800/80 space-y-1.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                            Pausas / Ausências agendadas
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {barberPauses.map((bl) => (
+                              <span
+                                key={bl.id}
+                                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-sky-950/50 border border-sky-500/30 text-xs text-sky-200"
+                              >
+                                <span>
+                                  {formatDateBR(bl.date)} • {bl.startTime}–{bl.endTime}
+                                  {bl.reason ? ` (${bl.reason})` : ""}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBlock(bl.id)}
+                                  title="Remover pausa"
+                                  aria-label="Remover pausa"
+                                  className="text-sky-300 hover:text-red-300 transition"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Formulário rápido de Pausa / Ausência */}
+                      {isPausing && (
+                        <form
+                          onSubmit={(e) => handleSaveBarberPause(e, b.id)}
+                          className="pt-3 border-t border-zinc-800 space-y-3"
                         >
-                          <Pencil className="w-3.5 h-3.5 text-[#D97706]" />
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleBarberActive(b)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                            b.active
-                              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                              : "bg-zinc-800 border-zinc-700 text-zinc-400"
-                          }`}
-                        >
-                          {b.active ? "Ativo" : "Inativo"}
-                        </button>
-                      </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-sky-300">
+                              Registrar pausa / ausência para {b.name}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    startTime: b.workStart || "09:00",
+                                    endTime: b.workEnd || "19:00",
+                                  }))
+                                }
+                                className="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                              >
+                                Dia inteiro
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    startTime: b.workStart || "09:00",
+                                    endTime: "12:00",
+                                  }))
+                                }
+                                className="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                              >
+                                Manhã
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    startTime: "13:00",
+                                    endTime: b.workEnd || "19:00",
+                                  }))
+                                }
+                                className="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                              >
+                                Tarde
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                            <div>
+                              <label className="text-[11px] text-zinc-400">Data *</label>
+                              <input
+                                type="date"
+                                required
+                                value={pauseBarberForm.date}
+                                onChange={(e) =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    date: e.target.value,
+                                  }))
+                                }
+                                className="w-full min-h-[42px] px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] text-zinc-400">Início *</label>
+                              <input
+                                type="time"
+                                required
+                                value={pauseBarberForm.startTime}
+                                onChange={(e) =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    startTime: e.target.value,
+                                  }))
+                                }
+                                className="w-full min-h-[42px] px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] text-zinc-400">Fim *</label>
+                              <input
+                                type="time"
+                                required
+                                value={pauseBarberForm.endTime}
+                                onChange={(e) =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    endTime: e.target.value,
+                                  }))
+                                }
+                                className="w-full min-h-[42px] px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] text-zinc-400">Motivo</label>
+                              <input
+                                type="text"
+                                placeholder="Ex: Folga, Consulta..."
+                                value={pauseBarberForm.reason}
+                                onChange={(e) =>
+                                  setPauseBarberForm((prev) => ({
+                                    ...prev,
+                                    reason: e.target.value,
+                                  }))
+                                }
+                                className="w-full min-h-[42px] px-2.5 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="submit"
+                              disabled={savingBarberPause}
+                              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white text-xs font-semibold transition"
+                            >
+                              {savingBarberPause ? "Salvando..." : "Salvar Pausa"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPauseBarberId(null)}
+                              className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {/* Confirmação de exclusão em 2 passos */}
+                      {isConfirmingDelete && (
+                        <div className="pt-3 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <p className="text-red-300">
+                            Deseja realmente excluir <strong>{b.name}</strong>?
+                          </p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => handleDeleteBarber(b)}
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold transition"
+                            >
+                              {isDeleting ? "Excluindo..." : "Sim, excluir"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteBarberId(null)}
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

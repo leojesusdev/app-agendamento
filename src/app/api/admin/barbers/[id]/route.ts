@@ -99,3 +99,50 @@ export async function PATCH(
 
   return NextResponse.json({ barber });
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getOwnerSession();
+  if (!session) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+  const blocked = await requireActiveSubscription(session.barbershopId);
+  if (blocked) return blocked;
+
+  const { id } = await context.params;
+  const existing = await prisma.barber.findFirst({
+    where: { id, barbershopId: session.barbershopId },
+    select: { id: true },
+  });
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Profissional não encontrado." },
+      { status: 404 }
+    );
+  }
+
+  const apptCount = await prisma.appointment.count({
+    where: { barberId: id },
+  });
+
+  if (apptCount > 0) {
+    const barber = await prisma.barber.update({
+      where: { id },
+      data: { active: false },
+    });
+    return NextResponse.json({
+      barber,
+      softDeleted: true,
+      message: "Barbeiro desativado pois possui agendamentos no histórico.",
+    });
+  }
+
+  await prisma.$transaction([
+    prisma.barberBlock.deleteMany({ where: { barberId: id } }),
+    prisma.barber.delete({ where: { id } }),
+  ]);
+
+  return NextResponse.json({ deleted: true });
+}
