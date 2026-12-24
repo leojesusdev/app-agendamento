@@ -1033,22 +1033,30 @@ export default function AdminDashboard() {
                 </div>
               )}
               <div>
-                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                <label
+                  htmlFor="forgot-email"
+                  className="block text-xs text-zinc-300 font-medium mb-1"
+                >
                   E-mail cadastrado
                 </label>
                 <input
+                  id="forgot-email"
+                  name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoFocus
                   required
                   placeholder="seu@email.com"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/40 text-base"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loginLoading}
-                className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm transition"
+                className="w-full min-h-[48px] py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm transition"
               >
                 {loginLoading ? "Enviando..." : "Enviar Link de Recuperação"}
               </button>
@@ -1067,21 +1075,32 @@ export default function AdminDashboard() {
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs text-zinc-300 font-medium mb-1">
+                <label
+                  htmlFor="admin-login-email"
+                  className="block text-xs text-zinc-300 font-medium mb-1"
+                >
                   E-mail
                 </label>
                 <input
+                  id="admin-login-email"
+                  name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoFocus
                   required
                   placeholder="seu@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/40 text-base"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs text-zinc-300 font-medium">
+                  <label
+                    htmlFor="admin-login-password"
+                    className="block text-xs text-zinc-300 font-medium"
+                  >
                     Senha
                   </label>
                   <button
@@ -1098,18 +1117,21 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <input
+                  id="admin-login-password"
+                  name="password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 focus:border-[#D97706] focus:outline-none text-sm"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/40 text-base"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loginLoading}
-                className="w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+                className="w-full min-h-[48px] py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
               >
                 <Lock className="w-4 h-4" />
                 {loginLoading ? "Entrando..." : "Entrar no Painel"}
