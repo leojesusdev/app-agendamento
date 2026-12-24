@@ -2021,12 +2021,12 @@ export default function AdminDashboard() {
                       svc.active ? "border-zinc-800" : "border-amber-500/30 opacity-80"
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-3">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <h3 className="font-semibold text-sm sm:text-base">{svc.name}</h3>
                           <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${
                               svc.active
                                 ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
                                 : "bg-amber-500/15 border-amber-500/40 text-amber-300"
@@ -2035,7 +2035,9 @@ export default function AdminDashboard() {
                             {svc.active ? "Ativo" : "Pausado"}
                           </span>
                         </div>
-                        <p className="text-xs text-zinc-400 mt-0.5">{svc.description}</p>
+                        {svc.description && (
+                          <p className="text-xs text-zinc-400 mt-1">{svc.description}</p>
+                        )}
                         <p className="text-xs mt-2">
                           <span className="font-bold text-[#D97706]">
                             {formatPrice(svc.priceCents)}
@@ -2049,7 +2051,7 @@ export default function AdminDashboard() {
                           )}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="pt-3 border-t border-zinc-800/70 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => startEditService(svc)}
@@ -2444,7 +2446,7 @@ export default function AdminDashboard() {
                         b.active ? "border-zinc-800" : "border-amber-500/30 opacity-80"
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-3">
                         <div className="flex items-start gap-3.5 min-w-0">
                           {b.photoUrl ? (
                             <img
@@ -2457,11 +2459,11 @@ export default function AdminDashboard() {
                               {getInitials(b.name)}
                             </div>
                           )}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
                               <h3 className="font-semibold text-base">{b.name}</h3>
                               <span
-                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${
                                   b.active
                                     ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
                                     : "bg-amber-500/15 border-amber-500/40 text-amber-300"
@@ -2470,14 +2472,18 @@ export default function AdminDashboard() {
                                 {b.active ? "Ativo" : "Inativo"}
                               </span>
                             </div>
-                            <p className="text-xs text-[#D97706]">{b.specialty}</p>
-                            <p className="text-xs text-zinc-400 mt-1">{b.bio}</p>
+                            {b.specialty && (
+                              <p className="text-xs text-[#D97706] mt-0.5">{b.specialty}</p>
+                            )}
+                            {b.bio && (
+                              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{b.bio}</p>
+                            )}
                             <p className="text-xs text-zinc-300 mt-2 flex items-center gap-1.5 flex-wrap">
-                              <Clock className="w-3.5 h-3.5 text-[#D97706]" />
-                              Turno {b.workStart}–{b.workEnd}
-                              {b.breakStart && b.breakEnd
-                                ? ` • Pausa ${b.breakStart}–${b.breakEnd}`
-                                : ""}
+                              <Clock className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                              <span>Turno {b.workStart}–{b.workEnd}</span>
+                              {b.breakStart && b.breakEnd && (
+                                <span>• Pausa {b.breakStart}–{b.breakEnd}</span>
+                              )}
                               <span className="text-emerald-400 font-medium">
                                 • Comissão {b.commissionPct || 0}%
                               </span>
@@ -2485,7 +2491,7 @@ export default function AdminDashboard() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="pt-3 border-t border-zinc-800/70 flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => startEditBarber(b)}
