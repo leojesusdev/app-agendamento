@@ -70,6 +70,10 @@ export async function connectEvolutionInstance(params: {
   error?: string;
 }> {
   const { creds, instanceName, webhookUrl } = params;
+  const webhookSecret = (process.env.WHATSAPP_WEBHOOK_SECRET || "").trim();
+  const webhookHeaders = webhookSecret
+    ? { "x-webhook-secret": webhookSecret }
+    : undefined;
 
   try {
     // 1. Tenta criar a instância (se já existir, seguimos para conectar/gerar QR)
@@ -87,6 +91,7 @@ export async function connectEvolutionInstance(params: {
           url: webhookUrl,
           byEvents: false,
           base64: false,
+          ...(webhookHeaders ? { headers: webhookHeaders } : {}),
           events: ["MESSAGES_UPSERT"],
         },
       }),
@@ -116,6 +121,7 @@ export async function connectEvolutionInstance(params: {
             url: webhookUrl,
             webhookByEvents: false,
             webhookBase64: false,
+            ...(webhookHeaders ? { headers: webhookHeaders } : {}),
             events: ["MESSAGES_UPSERT"],
           },
         }),

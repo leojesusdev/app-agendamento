@@ -4,6 +4,7 @@ import {
   canModifyAppointment,
   getAvailableSlots,
   minutesToTime,
+  parseClosedDates,
   parseOpeningHours,
   timeToMinutes,
 } from "@/lib/schedule";
@@ -91,6 +92,7 @@ export async function POST(
       totalDurationMin: appointment.totalDurationMin,
       slotDurationMin: barbershop.slotDurationMin,
       openingHours: parseOpeningHours(barbershop.openingHoursJson),
+      closedDates: parseClosedDates(barbershop.closedDatesJson),
       barber,
       existingAppointments,
       blocks,

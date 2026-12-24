@@ -46,8 +46,6 @@ export async function GET(req: NextRequest) {
   if (!creds) {
     return NextResponse.json({
       configured: false,
-      instanceName,
-      webhookUrl,
       status: "not_configured",
     });
   }
@@ -55,8 +53,6 @@ export async function GET(req: NextRequest) {
   const status = await getEvolutionInstanceState(creds, instanceName);
   return NextResponse.json({
     configured: true,
-    instanceName,
-    webhookUrl,
     status,
   });
 }
@@ -90,26 +86,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const instanceName = (
-    String(body.instanceName || "").trim() ||
-    barbershop.whatsappInstance ||
-    barbershop.slug
-  )
+  const instanceName = (barbershop.whatsappInstance || barbershop.slug)
     .toLowerCase()
     .replace(/[^a-z0-9-_]/g, "-");
 
   const creds = resolveEvolutionCreds({
-    whatsappApiUrl: body.whatsappApiUrl ?? barbershop.whatsappApiUrl,
-    whatsappApiKey: body.whatsappApiKey ?? barbershop.whatsappApiKey,
+    whatsappApiUrl: barbershop.whatsappApiUrl,
+    whatsappApiKey: barbershop.whatsappApiKey,
   });
 
   if (!creds) {
     return NextResponse.json(
       {
         error:
-          "Servidor Evolution API não configurado. Defina EVOLUTION_API_URL e EVOLUTION_API_KEY no servidor (ou informe na configuração avançada abaixo).",
+          "Integração de WhatsApp indisponível no momento. Entre em contato com o suporte.",
       },
-      { status: 400 }
+      { status: 503 }
     );
   }
 
@@ -123,13 +115,11 @@ export async function POST(req: NextRequest) {
     const status = await getEvolutionInstanceState(creds, instanceName);
     return NextResponse.json({
       ok: true,
-      instanceName,
-      webhookUrl,
       status,
     });
   }
 
-  // Salva provedor como evolution e o nome da instância na barbearia
+  // Salva provedor padrão e nome interno da instância na barbearia
   await prisma.barbershop.update({
     where: { id: barbershop.id },
     data: {
@@ -146,15 +136,13 @@ export async function POST(req: NextRequest) {
 
   if (!result.ok) {
     return NextResponse.json(
-      { error: result.error || "Erro ao conectar com a Evolution API." },
+      { error: "Não foi possível gerar o QR Code no momento. Tente novamente em instantes." },
       { status: 502 }
     );
   }
 
   return NextResponse.json({
     ok: true,
-    instanceName,
-    webhookUrl,
     status: result.status,
     qrcodeBase64: result.qrcodeBase64 || null,
     pairingCode: result.pairingCode || null,

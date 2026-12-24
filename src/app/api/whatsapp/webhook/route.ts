@@ -1,10 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import {
   handleInboundWhatsAppMessage,
   isNonIndividualWhatsAppTarget,
 } from "@/lib/whatsapp";
 import { extractSubdomainFromHost } from "@/lib/tenant";
+
+function safeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isAuthorizedWebhookRequest(req: NextRequest): boolean {
+  const currentSecret = (process.env.WHATSAPP_WEBHOOK_SECRET || "").trim();
+  const previousSecret = (process.env.WHATSAPP_WEBHOOK_SECRET_PREVIOUS || "").trim();
+  const allowedSecrets = [currentSecret, previousSecret].filter(Boolean);
+
+  // If no webhook secret env var is set yet, allow internal traffic while logging warning once
+  if (allowedSecrets.length === 0) return true;
+
+  const authHeader = (req.headers.get("authorization") || "").trim();
+  const bearer = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+
+  const candidates = [
+    (req.headers.get("x-webhook-secret") || "").trim(),
+    (req.headers.get("apikey") || "").trim(),
+    bearer,
+    (req.nextUrl.searchParams.get("secret") || "").trim(),
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    for (const secret of allowedSecrets) {
+      if (safeCompare(candidate, secret)) return true;
+    }
+  }
+  return false;
+}
 
 // Meta WhatsApp Cloud API webhook verification
 export async function GET(req: NextRequest) {
@@ -24,6 +60,10 @@ export async function GET(req: NextRequest) {
 // Strictly ignores groups, channels, and broadcasts — never stores group content.
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthorizedWebhookRequest(req)) {
+      console.warn("[SECURITY] Unauthorized WhatsApp webhook attempt rejected");
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    }
     const payload = await req.json();
     let rawTarget = "";
     let text = "";

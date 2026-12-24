@@ -2,9 +2,42 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
-import { parseOpeningHours } from "@/lib/schedule";
+import { parseClosedDates, parseOpeningHours } from "@/lib/schedule";
 import { getBarbershopPublicUrl } from "@/lib/tenant";
 import { validateWhatsAppInput } from "@/lib/validation";
+
+function sanitizeConfigForTenant<
+  T extends {
+    openingHoursJson: string;
+    closedDatesJson?: string | null;
+    slug: string;
+    whatsappApiKey?: string | null;
+    whatsappApiUrl?: string | null;
+    whatsappInstance?: string | null;
+    whatsappMetaToken?: string | null;
+    whatsappMetaPhoneId?: string | null;
+  },
+>(config: T, reqUrl: string) {
+  const {
+    whatsappApiKey: _k,
+    whatsappApiUrl: _u,
+    whatsappInstance: _i,
+    whatsappMetaToken: _mt,
+    whatsappMetaPhoneId: _mp,
+    ...safe
+  } = config;
+  void _k;
+  void _u;
+  void _i;
+  void _mt;
+  void _mp;
+  return {
+    ...safe,
+    openingHours: parseOpeningHours(config.openingHoursJson),
+    closedDates: parseClosedDates(config.closedDatesJson),
+    publicUrl: getBarbershopPublicUrl(config.slug, reqUrl),
+  };
+}
 
 export async function GET(req: NextRequest) {
   const session = await getOwnerSession();
@@ -26,11 +59,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    config: {
-      ...config,
-      openingHours: parseOpeningHours(config.openingHoursJson),
-      publicUrl: getBarbershopPublicUrl(config.slug, req.url),
-    },
+    config: sanitizeConfigForTenant(config, req.url),
   });
 }
 
@@ -95,34 +124,10 @@ export async function PATCH(req: NextRequest) {
   }
   if (body.openingHours !== undefined)
     data.openingHoursJson = JSON.stringify(body.openingHours);
-
-  // WhatsApp individual da barbearia
-  if (body.whatsappProvider !== undefined) {
-    const p = String(body.whatsappProvider).toLowerCase();
-    if (["evolution", "meta"].includes(p)) {
-      data.whatsappProvider = p;
-    }
+  if (body.closedDates !== undefined) {
+    const normalizedClosed = parseClosedDates(JSON.stringify(body.closedDates));
+    data.closedDatesJson = JSON.stringify(normalizedClosed);
   }
-  if (body.whatsappApiUrl !== undefined)
-    data.whatsappApiUrl = body.whatsappApiUrl
-      ? String(body.whatsappApiUrl).trim()
-      : null;
-  if (body.whatsappApiKey !== undefined)
-    data.whatsappApiKey = body.whatsappApiKey
-      ? String(body.whatsappApiKey).trim()
-      : null;
-  if (body.whatsappInstance !== undefined)
-    data.whatsappInstance = body.whatsappInstance
-      ? String(body.whatsappInstance).trim()
-      : null;
-  if (body.whatsappMetaToken !== undefined)
-    data.whatsappMetaToken = body.whatsappMetaToken
-      ? String(body.whatsappMetaToken).trim()
-      : null;
-  if (body.whatsappMetaPhoneId !== undefined)
-    data.whatsappMetaPhoneId = body.whatsappMetaPhoneId
-      ? String(body.whatsappMetaPhoneId).trim()
-      : null;
 
   const updated = await prisma.barbershop.update({
     where: { id: session.barbershopId },
@@ -130,10 +135,6 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({
-    config: {
-      ...updated,
-      openingHours: parseOpeningHours(updated.openingHoursJson),
-      publicUrl: getBarbershopPublicUrl(updated.slug, req.url),
-    },
+    config: sanitizeConfigForTenant(updated, req.url),
   });
 }

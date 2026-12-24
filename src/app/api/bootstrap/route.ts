@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parseOpeningHours, formatPhoneDisplay } from "@/lib/schedule";
+import {
+  parseClosedDates,
+  parseOpeningHours,
+  formatPhoneDisplay,
+} from "@/lib/schedule";
 import { verifyBookingAccessToken } from "@/lib/tokens";
 import { extractSubdomainFromHost } from "@/lib/tenant";
 import { getEvaluatedSubscription } from "@/lib/subscription";
@@ -113,6 +117,7 @@ export async function GET(req: NextRequest) {
         slotDurationMin: barbershop.slotDurationMin,
         cancelNoticeHours: barbershop.cancelNoticeHours,
         openingHours: parseOpeningHours(barbershop.openingHoursJson),
+        closedDates: parseClosedDates(barbershop.closedDatesJson),
       },
       barbers,
       services,

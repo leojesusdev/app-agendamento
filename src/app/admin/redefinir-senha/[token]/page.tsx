@@ -145,14 +145,14 @@ export default function ResetPasswordPage({
 
             <div>
               <label className="block text-xs text-zinc-300 font-medium mb-1">
-                Nova Senha (mín. 8 caracteres)
+                Nova Senha (mín. 12 caracteres)
               </label>
               <div className="relative">
                 <input
                   type={showNewPassword ? "text" : "password"}
                   required
-                  minLength={8}
-                  placeholder="••••••••"
+                  minLength={12}
+                  placeholder="••••••••••••"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="w-full min-h-[48px] pl-3.5 pr-12 py-2.5 rounded-xl bg-[#121212] text-[#F5F2ED] caret-[#F59E0B] border border-zinc-700 focus:border-[#F59E0B] text-base"
@@ -180,7 +180,7 @@ export default function ResetPasswordPage({
                 <input
                   type={showConfirmPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={12}
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

@@ -25,6 +25,11 @@ import {
   formatBrazilianPhoneMask,
   validatePublicBookingCustomer,
 } from "@/lib/validation";
+import {
+  type ClosedDateEntry,
+  formatOpeningHoursSummary,
+  getClosedDateReason,
+} from "@/lib/schedule";
 
 interface OpeningDay {
   label: string;
@@ -43,6 +48,7 @@ interface BarbershopConfig {
   slotDurationMin: number;
   cancelNoticeHours: number;
   openingHours: Record<string, OpeningDay>;
+  closedDates?: ClosedDateEntry[];
 }
 
 interface Barber {
@@ -125,7 +131,11 @@ function getInitials(name: string) {
     .join("");
 }
 
-function buildNextDays(count: number, openingHours?: Record<string, OpeningDay>) {
+function buildNextDays(
+  count: number,
+  openingHours?: Record<string, OpeningDay>,
+  closedDates?: ClosedDateEntry[]
+) {
   const days: Array<{
     dateStr: string;
     dayNum: string;
@@ -142,13 +152,16 @@ function buildNextDays(count: number, openingHours?: Record<string, OpeningDay>)
     const d = dt.getDate();
     const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     const dow = dt.getDay();
-    const closed = openingHours ? Boolean(openingHours[String(dow)]?.closed) : dow === 0 || dow === 1;
+    const weekdayClosed = openingHours
+      ? Boolean(openingHours[String(dow)]?.closed)
+      : dow === 0 || dow === 1;
+    const holidayOrCustomClosed = Boolean(getClosedDateReason(dateStr, closedDates));
     days.push({
       dateStr,
       dayNum: String(d).padStart(2, "0"),
       weekday: i === 0 ? "Hoje" : WEEKDAY_SHORT[dow],
       month: MONTHS_SHORT[m - 1],
-      closed,
+      closed: weekdayClosed || holidayOrCustomClosed,
     });
   }
   return days;
@@ -280,8 +293,8 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
   );
 
   const nextDays = useMemo(
-    () => buildNextDays(14, config?.openingHours),
-    [config?.openingHours]
+    () => buildNextDays(14, config?.openingHours, config?.closedDates),
+    [config?.openingHours, config?.closedDates]
   );
 
   useEffect(() => {
@@ -549,7 +562,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               )}
               <span className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
-                <span>Ter–Sex 09h–20h • Sáb 08h–18h</span>
+                <span>{formatOpeningHoursSummary(config.openingHours)}</span>
               </span>
             </div>
           )}
@@ -1079,6 +1092,18 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                   {config?.cancelNoticeHours ?? 2} horas
                 </strong>{" "}
                 de antecedência.
+              </p>
+
+              <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
+                Ao confirmar, você concorda com os{" "}
+                <Link href="/termos" target="_blank" className="text-[var(--md-primary)] underline">
+                  Termos de Uso
+                </Link>{" "}
+                e a{" "}
+                <Link href="/privacidade" target="_blank" className="text-[var(--md-primary)] underline">
+                  Política de Privacidade (LGPD)
+                </Link>
+                .
               </p>
 
               <button

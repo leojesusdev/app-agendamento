@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAvailableSlots, parseOpeningHours } from "@/lib/schedule";
+import {
+  getAvailableSlots,
+  parseClosedDates,
+  parseOpeningHours,
+} from "@/lib/schedule";
 
 export async function GET(req: NextRequest) {
   try {
@@ -50,6 +54,7 @@ export async function GET(req: NextRequest) {
       totalDurationMin,
       slotDurationMin: barber.barbershop.slotDurationMin,
       openingHours: parseOpeningHours(barber.barbershop.openingHoursJson),
+      closedDates: parseClosedDates(barber.barbershop.closedDatesJson),
       barber,
       existingAppointments,
       blocks,

@@ -49,16 +49,43 @@ export function getAppBaseUrl(requestUrl?: string): string {
   return "http://localhost:3000";
 }
 
+const recentOutboundDedup = new Map<string, number>();
+const recentInboundDedup = new Map<string, number>();
+
+function isDuplicateWithinWindow(
+  map: Map<string, number>,
+  key: string,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  if (map.size > 500) {
+    for (const [k, exp] of map.entries()) {
+      if (now > exp) map.delete(k);
+    }
+  }
+  const existing = map.get(key);
+  if (existing && now < existing) return true;
+  map.set(key, now + windowMs);
+  return false;
+}
+
 export async function sendWhatsAppMessage(params: {
   barbershopId: string;
   phone: string;
   body: string;
+  dedupKey?: string;
 }) {
   if (isNonIndividualWhatsAppTarget(params.phone)) {
     throw new Error("Envio bloqueado: destinatário não é uma conversa individual.");
   }
 
   const phone = normalizePhone(params.phone);
+  const sanitizedBody = maskSensitiveTokens(params.body);
+  const dedupKey = `${params.barbershopId}:${phone}:${params.dedupKey || sanitizedBody}`;
+  if (isDuplicateWithinWindow(recentOutboundDedup, dedupKey, 25_000)) {
+    return null;
+  }
+
   const barbershop = await prisma.barbershop.findUnique({
     where: { id: params.barbershopId },
     select: {
@@ -145,9 +172,6 @@ export async function sendWhatsAppMessage(params: {
     status = "FAILED";
   }
 
-  // Nunca armazena tokens completos no histórico do banco
-  const sanitizedBody = maskSensitiveTokens(params.body);
-
   return prisma.whatsAppMessage.create({
     data: {
       barbershopId: params.barbershopId,
@@ -171,6 +195,12 @@ export async function handleInboundWhatsAppMessage(params: {
   }
 
   const phone = normalizePhone(params.phone);
+  const cleanText = maskSensitiveTokens(params.text.trim() || "Olá");
+  const inboundKey = `${params.barbershopId}:${phone}:${cleanText.toLowerCase()}`;
+  if (isDuplicateWithinWindow(recentInboundDedup, inboundKey, 15_000)) {
+    return { ignored: true as const };
+  }
+
   const barbershop = await prisma.barbershop.findUnique({
     where: { id: params.barbershopId },
   });
@@ -186,7 +216,7 @@ export async function handleInboundWhatsAppMessage(params: {
       barbershopId: barbershop.id,
       phone,
       direction: "INBOUND",
-      body: maskSensitiveTokens(params.text.trim() || "Olá"),
+      body: cleanText,
       provider,
       status: "DELIVERED",
     },
@@ -211,6 +241,7 @@ export async function handleInboundWhatsAppMessage(params: {
     barbershopId: barbershop.id,
     phone,
     body: replyText,
+    dedupKey: `welcome:${barbershop.id}:${phone}`,
   });
 
   return { ignored: false as const, outbound };

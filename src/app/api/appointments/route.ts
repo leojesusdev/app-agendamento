@@ -4,6 +4,7 @@ import {
   getAvailableSlots,
   minutesToTime,
   normalizePhone,
+  parseClosedDates,
   parseOpeningHours,
   timeToMinutes,
 } from "@/lib/schedule";
@@ -190,6 +191,7 @@ export async function POST(req: NextRequest) {
       totalDurationMin,
       slotDurationMin: barbershop.slotDurationMin,
       openingHours: parseOpeningHours(barbershop.openingHoursJson),
+      closedDates: parseClosedDates(barbershop.closedDatesJson),
       barber,
       existingAppointments,
       blocks,

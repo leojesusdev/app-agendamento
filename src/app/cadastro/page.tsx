@@ -426,7 +426,7 @@ export default function RegisterPage() {
                       clearFieldError("password");
                       if (confirmPasswordError) setConfirmPasswordError("");
                     }}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder="Mínimo 12 caracteres"
                     className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 pl-4 pr-12 py-3 text-sm text-white outline-none focus:border-amber-500 ${
                       fieldErrors.password
                         ? "border-red-500/70"
@@ -518,7 +518,7 @@ export default function RegisterPage() {
               </p>
               <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
                 {[
-                  { ok: pwdChecks.minLength, label: "Mínimo de 8 caracteres" },
+                  { ok: pwdChecks.minLength, label: "Mínimo de 12 caracteres" },
                   { ok: pwdChecks.hasLetter, label: "Pelo menos 1 letra" },
                   { ok: pwdChecks.hasNumber, label: "Pelo menos 1 número" },
                   {
@@ -791,6 +791,18 @@ export default function RegisterPage() {
                 </div>
               )}
             </div>
+
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Ao criar sua conta, você concorda com nossos{" "}
+              <Link href="/termos" target="_blank" className="text-amber-400 underline hover:text-amber-300">
+                Termos de Uso
+              </Link>{" "}
+              e nossa{" "}
+              <Link href="/privacidade" target="_blank" className="text-amber-400 underline hover:text-amber-300">
+                Política de Privacidade (LGPD)
+              </Link>
+              .
+            </p>
 
             <button
               type="submit"

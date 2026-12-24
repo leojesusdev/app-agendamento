@@ -5,11 +5,11 @@ const prisma = new PrismaClient();
 
 export const DEFAULT_OPENING_HOURS = {
   "0": { label: "Domingo", closed: true, open: "09:00", close: "18:00" },
-  "1": { label: "Segunda-feira", closed: true, open: "09:00", close: "20:00" },
-  "2": { label: "Terça-feira", closed: false, open: "09:00", close: "20:00" },
-  "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "20:00" },
-  "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "20:00" },
-  "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "20:00" },
+  "1": { label: "Segunda-feira", closed: true, open: "09:00", close: "19:00" },
+  "2": { label: "Terça-feira", closed: false, open: "09:00", close: "19:00" },
+  "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "19:00" },
+  "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "19:00" },
+  "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "19:00" },
   "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
 };
 

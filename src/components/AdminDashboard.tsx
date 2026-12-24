@@ -121,6 +121,7 @@ interface ConfigData {
   whatsappMetaToken?: string | null;
   whatsappMetaPhoneId?: string | null;
   openingHours: Record<string, OpeningDay>;
+  closedDates?: Array<{ date: string; reason?: string }>;
 }
 
 interface WhatsAppLog {
@@ -181,6 +182,8 @@ export default function AdminDashboard() {
   const [loginChallengeRequired, setLoginChallengeRequired] = useState(false);
   const [loginChallengeNums, setLoginChallengeNums] = useState<[number, number]>([4, 5]);
   const [loginChallengeAnswer, setLoginChallengeAnswer] = useState("");
+  const [newClosedDate, setNewClosedDate] = useState("");
+  const [newClosedReason, setNewClosedReason] = useState("");
 
   const [tab, setTab] = useState<
     | "dashboard"
@@ -457,8 +460,9 @@ export default function AdminDashboard() {
   async function handleFirstSetup(e: React.FormEvent) {
     e.preventDefault();
     setLoginError(null);
-    if (password.length < 6) {
-      setLoginError("A senha deve ter pelo menos 6 caracteres.");
+    const firstPwdErr = validatePassword(password);
+    if (firstPwdErr) {
+      setLoginError(firstPwdErr);
       return;
     }
     if (password !== setupConfirmPassword) {
@@ -1320,7 +1324,7 @@ export default function AdminDashboard() {
             </form>
           )}
 
-          <div className="mt-5 text-center">
+          <div className="mt-5 text-center space-y-2">
             <Link
               href="/"
               className="text-xs text-zinc-400 hover:text-[#D97706] inline-flex items-center gap-1"
@@ -1328,6 +1332,15 @@ export default function AdminDashboard() {
               <ArrowLeft className="w-3.5 h-3.5" />
               Voltar à página de agendamento
             </Link>
+            <div className="flex items-center justify-center gap-3 text-[11px] text-zinc-500">
+              <Link href="/termos" className="hover:text-[#D97706] underline">
+                Termos de Uso
+              </Link>
+              <span>•</span>
+              <Link href="/privacidade" className="hover:text-[#D97706] underline">
+                Privacidade (LGPD)
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -3077,9 +3090,6 @@ export default function AdminDashboard() {
               <h2 className="font-serif text-xl font-bold">
                 Configurações da Barbearia
               </h2>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-[#121212] border border-zinc-700 text-emerald-400">
-                WhatsApp: {config.whatsappProvider}
-              </span>
             </div>
 
             {/* Logo Upload Section */}
@@ -3226,145 +3236,107 @@ export default function AdminDashboard() {
               />
             </div>
 
-            {/* WhatsApp Individual da Barbearia */}
-            <div className="border-t border-zinc-800 pt-5 space-y-4">
+            {/* Feriados e Datas Fechadas */}
+            <div className="border-t border-zinc-800 pt-5 space-y-3">
               <div>
                 <h3 className="text-sm font-bold text-white">
-                  WhatsApp Individual da Barbearia
+                  Feriados e Datas Fechadas
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Escolha como sua barbearia envia confirmações e responde clientes automaticamente.
+                  Natal (25/12) e Ano Novo (01/01) já ficam fechados automaticamente.
+                  Adicione abaixo outros feriados, recessos ou folgas da barbearia.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { id: "evolution", label: "Evolution API (WhatsApp via QR Code)" },
-                  { id: "meta", label: "Meta Cloud API (Oficial)" },
-                ].map((opt) => {
-                  const activeProvider =
-                    config.whatsappProvider === "meta" ? "meta" : "evolution";
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        setConfig({ ...config, whatsappProvider: opt.id })
-                      }
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition ${
-                        activeProvider === opt.id
-                          ? "border-[#D97706] bg-[#D97706]/15 text-amber-200"
-                          : "border-zinc-700 bg-[#121212] text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="date"
+                  aria-label="Data fechada"
+                  value={newClosedDate}
+                  onChange={(e) => setNewClosedDate(e.target.value)}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <input
+                  type="text"
+                  aria-label="Motivo da data fechada"
+                  placeholder="Motivo (ex: Feriado municipal, Recesso)"
+                  value={newClosedReason}
+                  onChange={(e) => setNewClosedReason(e.target.value)}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(newClosedDate)) {
+                      showToast("Selecione uma data válida para fechar.", "err");
+                      return;
+                    }
+                    const current = config.closedDates || [];
+                    if (current.some((c) => c.date === newClosedDate)) {
+                      showToast("Esta data já está na lista de datas fechadas.", "err");
+                      return;
+                    }
+                    const next = [
+                      ...current,
+                      {
+                        date: newClosedDate,
+                        reason: newClosedReason.trim() || "Data fechada pela barbearia",
+                      },
+                    ].sort((a, b) => a.date.localeCompare(b.date));
+                    setConfig({ ...config, closedDates: next });
+                    setNewClosedDate("");
+                    setNewClosedReason("");
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-white transition"
+                >
+                  + Adicionar Data Fechada
+                </button>
               </div>
 
-              {config.whatsappProvider !== "meta" && (
-                <div className="space-y-4">
-                  <EvolutionConnectCard
-                    apiUrl={config.whatsappApiUrl}
-                    apiKey={config.whatsappApiKey}
-                    instanceName={config.whatsappInstance}
-                    slug={config.slug}
-                  />
-
-                  <details className="rounded-lg border border-zinc-800 p-3">
-                    <summary className="cursor-pointer text-xs font-semibold text-zinc-400">
-                      Configuração avançada (opcional — usar servidor Evolution próprio)
-                    </summary>
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">
-                          URL da Evolution API
-                        </label>
-                        <input
-                          type="url"
-                          placeholder="https://evo.seudominio.com"
-                          value={config.whatsappApiUrl || ""}
-                          onChange={(e) =>
-                            setConfig({ ...config, whatsappApiUrl: e.target.value })
-                          }
-                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">
-                          API Key (Token)
-                        </label>
-                        <input
-                          type="password"
-                          placeholder="Sua API Key"
-                          value={config.whatsappApiKey || ""}
-                          onChange={(e) =>
-                            setConfig({ ...config, whatsappApiKey: e.target.value })
-                          }
-                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">
-                          Nome da Instância
-                        </label>
-                        <input
-                          type="text"
-                          placeholder={config.slug || "minha-barbearia"}
-                          value={config.whatsappInstance || ""}
-                          onChange={(e) =>
-                            setConfig({
-                              ...config,
-                              whatsappInstance: e.target.value,
-                            })
-                          }
-                          className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </details>
+              {(config.closedDates || []).length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(config.closedDates || []).map((item) => (
+                    <span
+                      key={item.date}
+                      className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200"
+                    >
+                      <strong>
+                        {item.date.split("-").reverse().join("/")}
+                      </strong>
+                      {item.reason ? ` — ${item.reason}` : ""}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            closedDates: (config.closedDates || []).filter(
+                              (c) => c.date !== item.date
+                            ),
+                          })
+                        }
+                        aria-label={`Remover data fechada ${item.date}`}
+                        className="text-amber-300 hover:text-red-300 font-bold ml-1"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
                 </div>
               )}
+            </div>
 
-              {config.whatsappProvider === "meta" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">
-                      Meta Access Token
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="EAAG..."
-                      value={config.whatsappMetaToken || ""}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          whatsappMetaToken: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">
-                      Phone Number ID
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="123456789012345"
-                      value={config.whatsappMetaPhoneId || ""}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          whatsappMetaPhoneId: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                    />
-                  </div>
-                </div>
-              )}
+            {/* Conexão do WhatsApp da Barbearia */}
+            <div className="border-t border-zinc-800 pt-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  WhatsApp da Barbearia
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Conecte o WhatsApp da sua barbearia via QR Code para enviar confirmações e responder clientes automaticamente.
+                </p>
+              </div>
+
+              <EvolutionConnectCard slug={config.slug} />
             </div>
 
             <button
@@ -3423,17 +3395,17 @@ export default function AdminDashboard() {
               </div>
               <div>
                 <label className="block text-xs text-zinc-400 mb-1">
-                  Nova Senha (mín. 6)
+                  Nova Senha (mín. 12 caracteres)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={12}
                   value={pwdForm.newPassword}
                   onChange={(e) =>
                     setPwdForm({ ...pwdForm, newPassword: e.target.value })
                   }
-                  placeholder="••••••••"
+                  placeholder="Mínimo 12 caracteres (letras e números)"
                   className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
                 />
               </div>
@@ -3444,7 +3416,7 @@ export default function AdminDashboard() {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={12}
                   value={pwdForm.confirmPassword}
                   onChange={(e) =>
                     setPwdForm({ ...pwdForm, confirmPassword: e.target.value })

@@ -192,7 +192,7 @@ export default function LandingPage() {
             © {new Date().getFullYear()} Corte Agendado — Plataforma para
             Barbearias
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-5">
             <Link
               href="/admin"
               className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
@@ -200,11 +200,16 @@ export default function LandingPage() {
               Painel da Barbearia
             </Link>
             <Link
-              href="/super-admin"
-              className="inline-flex min-h-[48px] items-center gap-1.5 hover:text-[var(--md-on-surface)]"
+              href="/termos"
+              className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
             >
-              <ShieldCheck className="h-4 w-4" />
-              Super Admin
+              Termos de Uso
+            </Link>
+            <Link
+              href="/privacidade"
+              className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
+            >
+              Privacidade
             </Link>
           </div>
         </div>

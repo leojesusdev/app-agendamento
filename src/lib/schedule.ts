@@ -37,20 +37,133 @@ export function intervalsOverlap(
   return startA < endB && startB < endA;
 }
 
+export interface ClosedDateEntry {
+  date: string; // YYYY-MM-DD
+  reason?: string;
+}
+
+export const DEFAULT_HOLIDAY_MM_DD: Record<string, string> = {
+  "01-01": "Feriado de Ano Novo",
+  "12-25": "Feriado de Natal",
+};
+
+export const DEFAULT_OPENING_HOURS: OpeningHoursMap = {
+  "0": { label: "Domingo", closed: true, open: "09:00", close: "18:00" },
+  "1": { label: "Segunda-feira", closed: true, open: "09:00", close: "19:00" },
+  "2": { label: "Terça-feira", closed: false, open: "09:00", close: "19:00" },
+  "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "19:00" },
+  "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "19:00" },
+  "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "19:00" },
+  "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
+};
+
 export function parseOpeningHours(json: string): OpeningHoursMap {
   try {
     return JSON.parse(json) as OpeningHoursMap;
   } catch {
-    return {
-      "0": { label: "Domingo", closed: true, open: "09:00", close: "18:00" },
-      "1": { label: "Segunda-feira", closed: true, open: "09:00", close: "20:00" },
-      "2": { label: "Terça-feira", closed: false, open: "09:00", close: "20:00" },
-      "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "20:00" },
-      "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "20:00" },
-      "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "20:00" },
-      "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
-    };
+    return { ...DEFAULT_OPENING_HOURS };
   }
+}
+
+export function parseClosedDates(json?: string | null): ClosedDateEntry[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const list: ClosedDateEntry[] = [];
+    for (const item of parsed) {
+      if (typeof item === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item)) {
+        if (!seen.has(item)) {
+          seen.add(item);
+          list.push({ date: item, reason: "Data fechada pela barbearia" });
+        }
+      } else if (
+        item &&
+        typeof item === "object" &&
+        typeof item.date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.date)
+      ) {
+        if (!seen.has(item.date)) {
+          seen.add(item.date);
+          list.push({
+            date: item.date,
+            reason:
+              typeof item.reason === "string" && item.reason.trim()
+                ? item.reason.trim().slice(0, 80)
+                : "Data fechada pela barbearia",
+          });
+        }
+      }
+    }
+    return list.sort((a, b) => a.date.localeCompare(b.date));
+  } catch {
+    return [];
+  }
+}
+
+export function getClosedDateReason(
+  dateStr: string,
+  closedDates?: ClosedDateEntry[]
+): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  if (closedDates && closedDates.length > 0) {
+    const custom = closedDates.find((c) => c.date === dateStr);
+    if (custom) {
+      return custom.reason || "A barbearia estará fechada nesta data.";
+    }
+  }
+  const mmdd = dateStr.slice(5);
+  if (DEFAULT_HOLIDAY_MM_DD[mmdd]) {
+    return `A barbearia permanece fechada no ${DEFAULT_HOLIDAY_MM_DD[mmdd]}.`;
+  }
+  return null;
+}
+
+const SHORT_WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function formatShortHour(hhmm: string): string {
+  const [h, m] = hhmm.split(":");
+  if (!h) return hhmm;
+  return m && m !== "00" ? `${h}h${m}` : `${h}h`;
+}
+
+/**
+ * Generates a concise, single-source-of-truth opening hours summary from openingHours config.
+ * Example: "Ter–Sex 09h–19h • Sáb 08h–18h"
+ */
+export function formatOpeningHoursSummary(
+  openingHours?: OpeningHoursMap | null
+): string {
+  if (!openingHours) return "";
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const groups: Array<{ days: number[]; range: string }> = [];
+
+  for (const dow of order) {
+    const d = openingHours[String(dow)];
+    if (!d || d.closed) continue;
+    const range = `${formatShortHour(d.open)}–${formatShortHour(d.close)}`;
+    const prev = groups[groups.length - 1];
+    if (prev && prev.range === range) {
+      prev.days.push(dow);
+    } else {
+      groups.push({ days: [dow], range });
+    }
+  }
+
+  if (groups.length === 0) return "Consulte horários de funcionamento";
+
+  return groups
+    .map((g) => {
+      if (g.days.length === 1) {
+        return `${SHORT_WEEKDAYS[g.days[0]]} ${g.range}`;
+      }
+      if (g.days.length === 2) {
+        return `${SHORT_WEEKDAYS[g.days[0]]} e ${SHORT_WEEKDAYS[g.days[1]]} ${g.range}`;
+      }
+      return `${SHORT_WEEKDAYS[g.days[0]]}–${SHORT_WEEKDAYS[g.days[g.days.length - 1]]} ${g.range}`;
+    })
+    .join(" • ");
 }
 
 export function getDayOfWeekFromDateStr(dateStr: string): number {
@@ -135,6 +248,7 @@ export interface SlotAvailabilityParams {
   totalDurationMin: number;
   slotDurationMin: number;
   openingHours: OpeningHoursMap;
+  closedDates?: ClosedDateEntry[];
   barber: {
     workStart: string;
     workEnd: string;
@@ -163,6 +277,7 @@ export function getAvailableSlots(params: SlotAvailabilityParams): {
     totalDurationMin,
     slotDurationMin,
     openingHours,
+    closedDates,
     barber,
     existingAppointments,
     blocks,
@@ -172,6 +287,15 @@ export function getAvailableSlots(params: SlotAvailabilityParams): {
   const today = getTodayDateBR();
   if (date < today) {
     return { closed: true, closedReason: "Data anterior a hoje.", slots: [] };
+  }
+
+  const holidayOrClosedReason = getClosedDateReason(date, closedDates);
+  if (holidayOrClosedReason) {
+    return {
+      closed: true,
+      closedReason: holidayOrClosedReason,
+      slots: [],
+    };
   }
 
   const dow = getDayOfWeekFromDateStr(date);

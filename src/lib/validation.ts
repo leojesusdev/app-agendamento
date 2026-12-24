@@ -15,21 +15,30 @@ const COMMON_WEAK_PASSWORDS = new Set([
   "12345678",
   "123456789",
   "1234567890",
+  "123456789012",
   "87654321",
   "01234567",
   "password",
   "password1",
   "password123",
+  "password1234",
   "senha123",
   "senha1234",
+  "senha1234567",
   "admin123",
   "admin1234",
+  "admin1234567",
   "qwerty123",
   "qwertyui",
+  "qwertyuiop12",
   "abc12345",
   "abcd1234",
   "barbearia1",
   "barbearia123",
+  "barbearia1234",
+  "corteagendado",
+  "corteagendado1",
+  "corteagendado123",
 ]);
 
 function hasObviousSequence(str: string): boolean {
@@ -56,8 +65,10 @@ function hasObviousSequence(str: string): boolean {
   return false;
 }
 
+export const MIN_PASSWORD_LENGTH = 12;
+
 export function getPasswordChecks(password: string) {
-  const minLength = password.length >= 8;
+  const minLength = password.length >= MIN_PASSWORD_LENGTH;
   const hasLetter = /[a-zA-ZÀ-ÿ]/.test(password);
   const hasNumber = /\d/.test(password);
   const notWeak =
@@ -77,7 +88,7 @@ export function getPasswordChecks(password: string) {
 export function validatePassword(password: string): string | null {
   const pwd = getPasswordChecks(password);
   if (!pwd.minLength) {
-    return "A senha deve ter pelo menos 8 caracteres.";
+    return `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
   }
   if (password.length > 72) {
     return "A senha deve ter no máximo 72 caracteres.";
@@ -86,7 +97,7 @@ export function validatePassword(password: string): string | null {
     return "A senha deve combinar letras e números (não pode ser só números ou só letras).";
   }
   if (!pwd.notWeak) {
-    return "Senha muito fraca ou com sequência óbvia (ex: 12345678). Escolha uma senha mais segura.";
+    return "Senha muito fraca, comum ou com sequência óbvia. Escolha uma senha mais segura.";
   }
   return null;
 }

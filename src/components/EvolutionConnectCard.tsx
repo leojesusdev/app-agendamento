@@ -93,7 +93,7 @@ export default function EvolutionConnectCard({
       setQrcodeBase64(data.qrcodeBase64 || null);
       setPairingCode(data.pairingCode || null);
     } catch {
-      setError("Erro de conexão ao chamar a Evolution API.");
+      setError("Erro de conexão ao gerar o QR Code. Tente novamente em instantes.");
     } finally {
       setLoading(false);
     }
@@ -134,7 +134,7 @@ export default function EvolutionConnectCard({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h4 className="text-sm font-bold text-[var(--md-on-surface)]">
-              Conexão por QR Code (Evolution API)
+              Conexão com o WhatsApp
             </h4>
             <span
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
@@ -157,14 +157,11 @@ export default function EvolutionConnectCard({
             </span>
           </div>
           <p className="text-xs text-[var(--md-on-surface-variant)] mt-1">
-            Instância: <strong>{resolvedInstance || "automática"}</strong>
-            {!configured && (
-              <>
-                {" "}
-                • Configure <code className="text-[#D97706]">EVOLUTION_API_URL</code> e{" "}
-                <code className="text-[#D97706]">EVOLUTION_API_KEY</code> no servidor (ou abaixo).
-              </>
-            )}
+            {isConnected
+              ? "Seu WhatsApp está conectado para enviar confirmações e lembretes automáticos."
+              : configured
+              ? "Escaneie o QR Code com o WhatsApp da barbearia para ativar as mensagens automáticas."
+              : "A integração de WhatsApp está sendo preparada para sua conta. Fale com o suporte se precisar de ajuda."}
           </p>
         </div>
 
@@ -201,7 +198,7 @@ export default function EvolutionConnectCard({
               ) : (
                 <QrCode className="w-4 h-4" />
               )}
-              {loading ? "Gerando QR Code..." : "Conectar / Gerar QR Code"}
+              {loading ? "Gerando QR Code..." : "Conectar via QR Code"}
             </button>
           )}
         </div>
@@ -252,13 +249,6 @@ export default function EvolutionConnectCard({
             </p>
           </div>
         </div>
-      )}
-
-      {webhookUrl && (
-        <p className="text-xs text-[var(--md-on-surface-variant)] break-all">
-          Webhook configurado automaticamente:{" "}
-          <code className="text-[#D97706]">{webhookUrl}</code>
-        </p>
       )}
     </div>
   );
