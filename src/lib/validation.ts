@@ -285,8 +285,8 @@ export function validateRegistrationFields(input: RegisterFields): {
   }
 
   // 6. Endereço
-  if (address.length > 160) {
-    errors.address = "O endereço deve ter no máximo 160 caracteres.";
+  if (address.length > 240) {
+    errors.address = "O endereço deve ter no máximo 240 caracteres.";
   }
 
   return {

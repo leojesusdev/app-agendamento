@@ -11,6 +11,8 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Loader2,
+  MapPin,
   Scissors,
   Sparkles,
 } from "lucide-react";
@@ -21,6 +23,66 @@ import {
 } from "@/lib/validation";
 import { slugifyBarbershopName } from "@/lib/tenant";
 import ThemeToggle from "@/components/ThemeToggle";
+
+const BRAZIL_STATES = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+  "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+  "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+];
+
+function formatCepInput(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 5) return digits;
+  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+}
+
+function buildNormalizedAddress(parts: {
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  city: string;
+  stateUf: string;
+  cep: string;
+}): string {
+  const street = parts.street.trim();
+  const number = parts.number.trim();
+  const complement = parts.complement.trim();
+  const neighborhood = parts.neighborhood.trim();
+  const city = parts.city.trim();
+  const stateUf = parts.stateUf.trim().toUpperCase();
+  const cepDigits = parts.cep.replace(/\D/g, "");
+  const cepFormatted =
+    cepDigits.length === 8
+      ? `${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}`
+      : parts.cep.trim();
+
+  const segments: string[] = [];
+  if (street) {
+    const streetLine = number ? `${street}, nº ${number}` : street;
+    segments.push(complement ? `${streetLine} (${complement})` : streetLine);
+  }
+  if (neighborhood) segments.push(neighborhood);
+  if (city && stateUf) {
+    segments.push(`${city} - ${stateUf}`);
+  } else if (city) {
+    segments.push(city);
+  } else if (stateUf) {
+    segments.push(stateUf);
+  }
+  if (cepFormatted) segments.push(`CEP ${cepFormatted}`);
+
+  return segments.join(", ");
+}
+
+interface AddressFieldErrors {
+  cep?: string;
+  street?: string;
+  number?: string;
+  neighborhood?: string;
+  city?: string;
+  stateUf?: string;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,7 +95,19 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [address, setAddress] = useState("");
+
+  // Endereço normalizado
+  const [cep, setCep] = useState("");
+  const [street, setStreet] = useState("");
+  const [number, setNumber] = useState("");
+  const [complement, setComplement] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [city, setCity] = useState("");
+  const [stateUf, setStateUf] = useState("");
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepHint, setCepHint] = useState("");
+  const [addressErrors, setAddressErrors] = useState<AddressFieldErrors>({});
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
@@ -47,6 +121,19 @@ export default function RegisterPage() {
     [barbershopName]
   );
   const pwdChecks = useMemo(() => getPasswordChecks(password), [password]);
+  const normalizedAddress = useMemo(
+    () =>
+      buildNormalizedAddress({
+        street,
+        number,
+        complement,
+        neighborhood,
+        city,
+        stateUf,
+        cep,
+      }),
+    [street, number, complement, neighborhood, city, stateUf, cep]
+  );
   const rootDomain =
     process.env.NEXT_PUBLIC_ROOT_DOMAIN || "seudominio.com.br";
 
@@ -60,10 +147,81 @@ export default function RegisterPage() {
     }
   }
 
+  function clearAddressError(field: keyof AddressFieldErrors) {
+    if (addressErrors[field]) {
+      setAddressErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  }
+
+  async function lookupCep(rawCep: string) {
+    const digits = rawCep.replace(/\D/g, "");
+    if (digits.length !== 8) return;
+    setCepLoading(true);
+    setCepHint("");
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      if (!res.ok) {
+        setCepHint("Não foi possível consultar o CEP agora. Preencha manualmente.");
+        return;
+      }
+      const data = await res.json();
+      if (data.erro) {
+        setCepHint("CEP não encontrado. Confira os números ou preencha manualmente.");
+        return;
+      }
+      if (data.logradouro) {
+        setStreet(data.logradouro);
+        clearAddressError("street");
+      }
+      if (data.bairro) {
+        setNeighborhood(data.bairro);
+        clearAddressError("neighborhood");
+      }
+      if (data.localidade) {
+        setCity(data.localidade);
+        clearAddressError("city");
+      }
+      if (data.uf && BRAZIL_STATES.includes(String(data.uf).toUpperCase())) {
+        setStateUf(String(data.uf).toUpperCase());
+        clearAddressError("stateUf");
+      }
+      setCepHint("Endereço preenchido automaticamente pelo CEP.");
+    } catch {
+      setCepHint("Não foi possível consultar o CEP agora. Preencha manualmente.");
+    } finally {
+      setCepLoading(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setConfirmPasswordError("");
+
+    const nextAddrErrors: AddressFieldErrors = {};
+    const cepDigits = cep.replace(/\D/g, "");
+    if (cepDigits.length !== 8) {
+      nextAddrErrors.cep = "Informe um CEP válido com 8 dígitos.";
+    }
+    if (street.trim().length < 2) {
+      nextAddrErrors.street = "Informe o nome da rua / logradouro.";
+    }
+    if (!number.trim()) {
+      nextAddrErrors.number = "Informe o número (ou S/N).";
+    }
+    if (neighborhood.trim().length < 2) {
+      nextAddrErrors.neighborhood = "Informe o bairro.";
+    }
+    if (city.trim().length < 2) {
+      nextAddrErrors.city = "Informe a cidade.";
+    }
+    if (!BRAZIL_STATES.includes(stateUf.trim().toUpperCase())) {
+      nextAddrErrors.stateUf = "Selecione o estado (UF).";
+    }
 
     const validation = validateRegistrationFields({
       barbershopName,
@@ -71,7 +229,7 @@ export default function RegisterPage() {
       email,
       password,
       whatsappNumber,
-      address,
+      address: normalizedAddress,
     });
 
     let confirmErr = "";
@@ -81,15 +239,21 @@ export default function RegisterPage() {
       confirmErr = "As senhas não coincidem.";
     }
 
-    if (!validation.valid || confirmErr) {
+    if (
+      !validation.valid ||
+      confirmErr ||
+      Object.keys(nextAddrErrors).length > 0
+    ) {
       setFieldErrors(validation.errors);
       setConfirmPasswordError(confirmErr);
+      setAddressErrors(nextAddrErrors);
       setError("Corrija os campos destacados abaixo para criar sua conta.");
       return;
     }
 
     setFieldErrors({});
     setConfirmPasswordError("");
+    setAddressErrors({});
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -101,7 +265,7 @@ export default function RegisterPage() {
           email,
           password,
           whatsappNumber,
-          address,
+          address: normalizedAddress,
         }),
       });
       const data = await res.json();
@@ -379,57 +543,253 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  WhatsApp da Barbearia
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  maxLength={20}
-                  value={whatsappNumber}
-                  onChange={(e) => {
-                    setWhatsappNumber(e.target.value);
-                    clearFieldError("whatsappNumber");
-                  }}
-                  placeholder="(11) 99999-9999"
-                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
-                    fieldErrors.whatsappNumber
-                      ? "border-red-500/70"
-                      : "border-zinc-800"
-                  }`}
-                />
-                {fieldErrors.whatsappNumber && (
-                  <p className="mt-1.5 text-xs text-red-400">
-                    {fieldErrors.whatsappNumber}
-                  </p>
-                )}
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                WhatsApp da Barbearia
+              </label>
+              <input
+                type="tel"
+                inputMode="tel"
+                maxLength={20}
+                value={whatsappNumber}
+                onChange={(e) => {
+                  setWhatsappNumber(e.target.value);
+                  clearFieldError("whatsappNumber");
+                }}
+                placeholder="(11) 99999-9999"
+                className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                  fieldErrors.whatsappNumber
+                    ? "border-red-500/70"
+                    : "border-zinc-800"
+                }`}
+              />
+              {fieldErrors.whatsappNumber && (
+                <p className="mt-1.5 text-xs text-red-400">
+                  {fieldErrors.whatsappNumber}
+                </p>
+              )}
+            </div>
+
+            {/* Endereço normalizado */}
+            <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-950/50 p-4">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-amber-400 shrink-0" />
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
+                  Endereço da Barbearia
+                </p>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  Endereço (Opcional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={address}
-                  onChange={(e) => {
-                    setAddress(e.target.value);
-                    clearFieldError("address");
-                  }}
-                  placeholder="Rua, nº, Bairro"
-                  className={`w-full rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
-                    fieldErrors.address ? "border-red-500/70" : "border-zinc-800"
-                  }`}
-                />
-                {fieldErrors.address && (
-                  <p className="mt-1.5 text-xs text-red-400">
-                    {fieldErrors.address}
-                  </p>
-                )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    CEP *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={9}
+                      value={cep}
+                      onChange={(e) => {
+                        const formatted = formatCepInput(e.target.value);
+                        setCep(formatted);
+                        clearAddressError("cep");
+                        clearFieldError("address");
+                        if (formatted.replace(/\D/g, "").length === 8) {
+                          lookupCep(formatted);
+                        } else {
+                          setCepHint("");
+                        }
+                      }}
+                      placeholder="00000-000"
+                      className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 pl-4 pr-10 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                        addressErrors.cep ? "border-red-500/70" : "border-zinc-800"
+                      }`}
+                    />
+                    {cepLoading && (
+                      <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-amber-400" />
+                    )}
+                  </div>
+                  {addressErrors.cep && (
+                    <p className="mt-1 text-xs text-red-400">{addressErrors.cep}</p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    Rua / Logradouro *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={street}
+                    onChange={(e) => {
+                      setStreet(e.target.value);
+                      clearAddressError("street");
+                      clearFieldError("address");
+                    }}
+                    placeholder="Ex: Rua das Acácias"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      addressErrors.street ? "border-red-500/70" : "border-zinc-800"
+                    }`}
+                  />
+                  {addressErrors.street && (
+                    <p className="mt-1 text-xs text-red-400">
+                      {addressErrors.street}
+                    </p>
+                  )}
+                </div>
               </div>
+
+              {cepHint && (
+                <p className="text-xs text-amber-300">{cepHint}</p>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    Número *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={15}
+                    value={number}
+                    onChange={(e) => {
+                      setNumber(e.target.value);
+                      clearAddressError("number");
+                      clearFieldError("address");
+                    }}
+                    placeholder="Ex: 412 ou S/N"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      addressErrors.number ? "border-red-500/70" : "border-zinc-800"
+                    }`}
+                  />
+                  {addressErrors.number && (
+                    <p className="mt-1 text-xs text-red-400">
+                      {addressErrors.number}
+                    </p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    Complemento (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={complement}
+                    onChange={(e) => {
+                      setComplement(e.target.value);
+                      clearFieldError("address");
+                    }}
+                    placeholder="Ex: Loja 02, Sala 3"
+                    className="w-full min-h-[48px] rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-6">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    Bairro *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={neighborhood}
+                    onChange={(e) => {
+                      setNeighborhood(e.target.value);
+                      clearAddressError("neighborhood");
+                      clearFieldError("address");
+                    }}
+                    placeholder="Ex: Centro"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      addressErrors.neighborhood
+                        ? "border-red-500/70"
+                        : "border-zinc-800"
+                    }`}
+                  />
+                  {addressErrors.neighborhood && (
+                    <p className="mt-1 text-xs text-red-400">
+                      {addressErrors.neighborhood}
+                    </p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    Cidade *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      clearAddressError("city");
+                      clearFieldError("address");
+                    }}
+                    placeholder="Ex: São Paulo"
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      addressErrors.city ? "border-red-500/70" : "border-zinc-800"
+                    }`}
+                  />
+                  {addressErrors.city && (
+                    <p className="mt-1 text-xs text-red-400">
+                      {addressErrors.city}
+                    </p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-1">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    UF *
+                  </label>
+                  <select
+                    required
+                    value={stateUf}
+                    onChange={(e) => {
+                      setStateUf(e.target.value);
+                      clearAddressError("stateUf");
+                      clearFieldError("address");
+                    }}
+                    className={`w-full min-h-[48px] rounded-xl border bg-zinc-950 px-2.5 py-3 text-sm text-white outline-none focus:border-amber-500 ${
+                      addressErrors.stateUf
+                        ? "border-red-500/70"
+                        : "border-zinc-800"
+                    }`}
+                  >
+                    <option value="">--</option>
+                    {BRAZIL_STATES.map((uf) => (
+                      <option key={uf} value={uf}>
+                        {uf}
+                      </option>
+                    ))}
+                  </select>
+                  {addressErrors.stateUf && (
+                    <p className="mt-1 text-xs text-red-400">
+                      {addressErrors.stateUf}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {fieldErrors.address && (
+                <p className="text-xs text-red-400">{fieldErrors.address}</p>
+              )}
+
+              {normalizedAddress && (
+                <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-300">
+                  <span className="text-zinc-400">Endereço formatado: </span>
+                  <strong className="text-amber-300">{normalizedAddress}</strong>
+                </div>
+              )}
             </div>
 
             <button
