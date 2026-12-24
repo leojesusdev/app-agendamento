@@ -20,8 +20,10 @@ export async function GET() {
     take: 20,
   });
 
+  const support = await getSupportInfo();
+
   return NextResponse.json({
-    support: getSupportInfo(),
+    support,
     tickets,
   });
 }

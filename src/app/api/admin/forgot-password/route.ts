@@ -3,9 +3,30 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getAppBaseUrl } from "@/lib/whatsapp";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = checkRateLimit({
+      scope: "forgot-ip",
+      key: ip,
+      maxAttempts: 8,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!ipLimit.allowed) {
+      console.warn(`[SECURITY] Forgot-password IP rate limit exceeded (${ip})`);
+      return NextResponse.json(
+        {
+          error: `Muitas solicitações de recuperação. Aguarde ${ipLimit.retryAfterSec} segundos e tente novamente.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+        }
+      );
+    }
+
     const body = await req.json();
     const email = String(body.email || "").trim().toLowerCase();
 
@@ -13,6 +34,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Informe um e-mail válido." },
         { status: 400 }
+      );
+    }
+
+    const emailLimit = checkRateLimit({
+      scope: "forgot-email",
+      key: email,
+      maxAttempts: 3,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!emailLimit.allowed) {
+      console.warn(`[SECURITY] Forgot-password email rate limit exceeded`);
+      return NextResponse.json(
+        {
+          error: `Já enviamos solicitações recentes para este e-mail. Aguarde ${emailLimit.retryAfterSec} segundos.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(emailLimit.retryAfterSec) },
+        }
       );
     }
 

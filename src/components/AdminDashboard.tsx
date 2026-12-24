@@ -178,6 +178,9 @@ export default function AdminDashboard() {
   } | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginChallengeRequired, setLoginChallengeRequired] = useState(false);
+  const [loginChallengeNums, setLoginChallengeNums] = useState<[number, number]>([4, 5]);
+  const [loginChallengeAnswer, setLoginChallengeAnswer] = useState("");
 
   const [tab, setTab] = useState<
     | "dashboard"
@@ -400,9 +403,26 @@ export default function AdminDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, filterDate, filterBarberId, filterStatus]);
 
+  function refreshLoginChallenge() {
+    const a = Math.floor(Math.random() * 8) + 2;
+    const b = Math.floor(Math.random() * 8) + 2;
+    setLoginChallengeNums([a, b]);
+    setLoginChallengeAnswer("");
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError(null);
+    if (loginChallengeRequired) {
+      if (
+        Number(loginChallengeAnswer.trim()) !==
+        loginChallengeNums[0] + loginChallengeNums[1]
+      ) {
+        setLoginError("Resposta da verificação de segurança incorreta. Tente novamente.");
+        refreshLoginChallenge();
+        return;
+      }
+    }
     setLoginLoading(true);
     try {
       const res = await fetch("/api/admin/login", {
@@ -412,6 +432,10 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.requiresChallenge) {
+          setLoginChallengeRequired(true);
+          refreshLoginChallenge();
+        }
         setLoginError(data.error || "Falha ao entrar.");
         return;
       }
@@ -419,6 +443,8 @@ export default function AdminDashboard() {
         window.location.href = "/super-admin";
         return;
       }
+      setLoginChallengeRequired(false);
+      setLoginChallengeAnswer("");
       setUser(data.user);
       setPassword("");
     } catch {
@@ -1263,6 +1289,26 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </div>
+              {loginChallengeRequired && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2">
+                  <label
+                    htmlFor="admin-login-challenge"
+                    className="block text-xs font-semibold text-amber-300"
+                  >
+                    Verificação de segurança: quanto é {loginChallengeNums[0]} +{" "}
+                    {loginChallengeNums[1]}?
+                  </label>
+                  <input
+                    id="admin-login-challenge"
+                    type="number"
+                    required
+                    value={loginChallengeAnswer}
+                    onChange={(e) => setLoginChallengeAnswer(e.target.value)}
+                    placeholder="Digite o resultado"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#121212] text-[#F5F2ED] border border-zinc-700 focus:border-[#F59E0B] text-sm"
+                  />
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={loginLoading}

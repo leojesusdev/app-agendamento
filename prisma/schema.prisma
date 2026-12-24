@@ -19,6 +19,7 @@ model Barbershop {
   slotDurationMin     Int               @default(30)
   cancelNoticeHours   Int               @default(2)
   openingHoursJson    String
+  closedDatesJson     String            @default("[]")
   active              Boolean           @default(true)
 
   // WhatsApp individual por barbearia
@@ -246,4 +247,10 @@ model BookingAccessToken {
 
   @@index([barbershopId, customerPhone])
   @@index([expiresAt])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

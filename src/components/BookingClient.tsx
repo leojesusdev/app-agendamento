@@ -21,6 +21,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import {
+  formatBrazilianPhoneMask,
+  validatePublicBookingCustomer,
+} from "@/lib/validation";
 
 interface OpeningDay {
   label: string;
@@ -208,6 +212,8 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [created, setCreated] = useState<{
@@ -311,8 +317,28 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
     );
   }
 
+  const customerValidation = useMemo(
+    () =>
+      validatePublicBookingCustomer({
+        customerName,
+        customerPhone,
+        requirePhone: !waSession?.verified,
+      }),
+    [customerName, customerPhone, waSession?.verified]
+  );
+
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
+    setNameTouched(true);
+    setPhoneTouched(true);
+    if (!customerValidation.valid) {
+      setErrorMsg(
+        customerValidation.nameError ||
+          customerValidation.phoneError ||
+          "Verifique os dados informados."
+      );
+      return;
+    }
     setErrorMsg(null);
     setSubmitting(true);
     try {
@@ -979,12 +1005,28 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                     type="text"
                     required
                     minLength={2}
+                    maxLength={80}
                     placeholder="Como prefere ser chamado?"
                     value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border border-[var(--md-outline)] focus:border-[#F59E0B] focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm"
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      if (!nameTouched) setNameTouched(true);
+                    }}
+                    onBlur={() => setNameTouched(true)}
+                    aria-invalid={Boolean(nameTouched && customerValidation.nameError)}
+                    className={`w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm ${
+                      nameTouched && customerValidation.nameError
+                        ? "border-red-500 focus:border-red-400"
+                        : "border-[var(--md-outline)] focus:border-[#F59E0B]"
+                    }`}
                   />
                 </div>
+                {nameTouched && customerValidation.nameError && (
+                  <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {customerValidation.nameError}
+                  </p>
+                )}
               </div>
 
               {!waSession?.verified && (
@@ -1000,16 +1042,33 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                     <input
                       id="booking-customer-phone"
                       type="tel"
+                      inputMode="numeric"
                       required
                       placeholder="(11) 99999-8888"
                       value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border border-[var(--md-outline)] focus:border-[#F59E0B] focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm"
+                      onChange={(e) => {
+                        setCustomerPhone(formatBrazilianPhoneMask(e.target.value));
+                        if (!phoneTouched) setPhoneTouched(true);
+                      }}
+                      onBlur={() => setPhoneTouched(true)}
+                      aria-invalid={Boolean(phoneTouched && customerValidation.phoneError)}
+                      className={`w-full min-h-[48px] pl-10 pr-4 py-3 rounded-lg bg-[var(--md-surface-container)] border focus:outline-none text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-muted)] text-sm ${
+                        phoneTouched && customerValidation.phoneError
+                          ? "border-red-500 focus:border-red-400"
+                          : "border-[var(--md-outline)] focus:border-[#F59E0B]"
+                      }`}
                     />
                   </div>
-                  <p className="text-xs text-[var(--md-on-surface-variant)] mt-1.5">
-                    Usado apenas para enviar sua confirmação e link de cancelamento no WhatsApp.
-                  </p>
+                  {phoneTouched && customerValidation.phoneError ? (
+                    <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      {customerValidation.phoneError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[var(--md-on-surface-variant)] mt-1.5">
+                      Usado apenas para enviar sua confirmação e link de cancelamento no WhatsApp.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1024,8 +1083,8 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full min-h-[52px] py-3.5 px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-60 text-[#1A1308] font-bold text-base shadow-lg shadow-[#D97706]/20 transition flex items-center justify-center gap-2"
+                disabled={submitting || !customerValidation.valid}
+                className="w-full min-h-[52px] py-3.5 px-5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] disabled:opacity-45 disabled:cursor-not-allowed text-[#1A1308] font-bold text-base shadow-lg shadow-[#D97706]/20 transition flex items-center justify-center gap-2"
               >
                 {submitting ? "Confirmando..." : "Confirmar Agendamento"}
                 {!submitting && <Check className="w-5 h-5" />}

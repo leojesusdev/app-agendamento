@@ -14,9 +14,30 @@ import {
 } from "@/lib/tokens";
 import { sendAppointmentConfirmation } from "@/lib/whatsapp";
 import { requireActiveSubscription } from "@/lib/subscription";
+import { validatePublicBookingCustomer } from "@/lib/validation";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = checkRateLimit({
+      scope: "booking:ip",
+      key: ip,
+      maxAttempts: 15,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas de agendamento. Aguarde ${Math.ceil(ipLimit.retryAfterSec / 60)} minuto(s).`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+        }
+      );
+    }
+
     const body = await req.json();
     const customerName = String(body.customerName || "").trim();
     const bookingToken = body.bookingToken ? String(body.bookingToken).trim() : "";
@@ -28,9 +49,20 @@ export async function POST(req: NextRequest) {
       ? body.serviceIds.map(String)
       : [];
 
-    if (!customerName || customerName.length < 2) {
+    // Validação rigorosa de nome (e de telefone quando não vier via token verificado)
+    const customerCheck = validatePublicBookingCustomer({
+      customerName,
+      customerPhone: bookingToken ? undefined : rawPhone,
+      requirePhone: !bookingToken,
+    });
+    if (!customerCheck.valid) {
       return NextResponse.json(
-        { error: "Por favor, informe seu nome." },
+        {
+          error:
+            customerCheck.nameError ||
+            customerCheck.phoneError ||
+            "Dados de contato inválidos.",
+        },
         { status: 400 }
       );
     }
@@ -87,17 +119,37 @@ export async function POST(req: NextRequest) {
         );
       }
       customerPhone = verified.phone;
-    } else if (rawPhone) {
-      customerPhone = normalizePhone(rawPhone);
+    } else {
+      customerPhone = customerCheck.normalizedPhone || normalizePhone(rawPhone);
     }
 
     if (!customerPhone || customerPhone.length < 10 || customerPhone.length > 14) {
       return NextResponse.json(
         {
           error:
-            "WhatsApp não identificado. Acesse pelo link enviado no WhatsApp ou informe seu número com DDD.",
+            "Informe um WhatsApp brasileiro válido com DDD (ex: (11) 99999-8888).",
         },
         { status: 400 }
+      );
+    }
+
+    // Rate-limit por número de telefone no agendamento público
+    const phoneLimit = checkRateLimit({
+      scope: "booking:phone",
+      key: `${barbershop.id}:${customerPhone}`,
+      maxAttempts: 5,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!phoneLimit.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Limite de agendamentos recentes atingido para este número. Aguarde alguns minutos.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(phoneLimit.retryAfterSec) },
+        }
       );
     }
 

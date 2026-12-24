@@ -127,9 +127,12 @@ export default function SupportTab() {
     );
   }
 
-  const waUrl = `https://wa.me/${support.whatsapp}?text=${encodeURIComponent(
-    "Olá! Preciso de suporte na plataforma Corte Agendado."
-  )}`;
+  const hasWhatsapp = Boolean(support.whatsapp && support.whatsapp.trim());
+  const waUrl = hasWhatsapp
+    ? `https://wa.me/${support.whatsapp}?text=${encodeURIComponent(
+        "Olá! Preciso de suporte na plataforma Corte Agendado."
+      )}`
+    : "";
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -166,31 +169,37 @@ export default function SupportTab() {
       </div>
 
       {/* Contact Cards + Schedule */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* WhatsApp */}
-        <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-              <MessageCircle className="w-5 h-5 text-emerald-400" />
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          hasWhatsapp ? "md:grid-cols-3" : "md:grid-cols-2"
+        }`}
+      >
+        {/* WhatsApp (exibido somente quando um número real estiver configurado) */}
+        {hasWhatsapp && (
+          <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                <MessageCircle className="w-5 h-5 text-emerald-400" />
+              </div>
+              <h3 className="font-semibold text-base">WhatsApp do Suporte</h3>
+              <p className="text-sm text-emerald-300 font-medium">
+                {formatPhone(support.whatsapp)}
+              </p>
+              <p className="text-xs text-zinc-400">
+                Atendimento direto e ágil pelo WhatsApp.
+              </p>
             </div>
-            <h3 className="font-semibold text-base">WhatsApp do Suporte</h3>
-            <p className="text-sm text-emerald-300 font-medium">
-              {formatPhone(support.whatsapp)}
-            </p>
-            <p className="text-xs text-zinc-400">
-              Atendimento direto e ágil pelo WhatsApp.
-            </p>
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+            >
+              Chamar no WhatsApp
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           </div>
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-          >
-            Chamar no WhatsApp
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+        )}
 
         {/* Email */}
         <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
@@ -200,31 +209,33 @@ export default function SupportTab() {
             </div>
             <h3 className="font-semibold text-base">E-mail de Suporte</h3>
             <p className="text-sm text-[#D97706] font-medium break-all">
-              {support.email}
+              {support.email || "Atendimento via chamado interno abaixo"}
             </p>
             <p className="text-xs text-zinc-400">
               Ideal para envio de comprovantes ou dúvidas detalhadas.
             </p>
           </div>
-          <div className="flex gap-2">
-            <a
-              href={`mailto:${support.email}`}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold text-center transition"
-            >
-              Enviar E-mail
-            </a>
-            <button
-              type="button"
-              onClick={() => copyEmail(support.email)}
-              className="px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs flex items-center gap-1"
-            >
-              {copiedEmail ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
-            </button>
-          </div>
+          {support.email ? (
+            <div className="flex gap-2">
+              <a
+                href={`mailto:${support.email}`}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold text-center transition"
+              >
+                Enviar E-mail
+              </a>
+              <button
+                type="button"
+                onClick={() => copyEmail(support.email)}
+                className="px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs flex items-center gap-1"
+              >
+                {copiedEmail ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {/* Hours */}

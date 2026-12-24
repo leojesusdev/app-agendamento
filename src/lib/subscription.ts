@@ -227,7 +227,7 @@ export async function approveSubscriptionPayment(paymentId: string) {
   };
 }
 
-export function getSupportInfo() {
+export async function getSupportInfo() {
   const now = new Date();
   const weekdayStr = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
@@ -252,11 +252,26 @@ export function getSupportInfo() {
     isOnline = mins >= 8 * 60 && mins < 12 * 60;
   }
 
-  const whatsapp = (process.env.SUPPORT_WHATSAPP || "5511999990000").replace(
-    /\D/g,
-    ""
-  );
-  const email = process.env.SUPPORT_EMAIL || "suporte@corteagendado.com.br";
+  const rows = await prisma.platformSetting
+    .findMany({
+      where: { key: { in: ["support_whatsapp", "support_email"] } },
+    })
+    .catch(() => []);
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+
+  const rawWa = (
+    map.has("support_whatsapp")
+      ? map.get("support_whatsapp") || ""
+      : process.env.SUPPORT_WHATSAPP || ""
+  ).replace(/\D/g, "");
+  // Nunca exibe número fictício placeholder em produção
+  const whatsapp = rawWa === "5511999990000" ? "" : rawWa;
+
+  const email = (
+    map.has("support_email")
+      ? map.get("support_email") || ""
+      : process.env.SUPPORT_EMAIL || "suporte@corteagendado.com.br"
+  ).trim();
 
   return {
     whatsapp,

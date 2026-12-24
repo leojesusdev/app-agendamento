@@ -2,9 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_COOKIE_NAME, signAdminSession } from "@/lib/tokens";
+import {
+  clearAuthFailures,
+  getAuthFailureStatus,
+  getClientIp,
+  recordAuthFailure,
+  sleepMs,
+} from "@/lib/rate-limit";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES_PER_ACCOUNT = 6;
+const MAX_FAILURES_PER_IP = 15;
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
     const body = await req.json();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
@@ -16,6 +28,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const ipStatus = getAuthFailureStatus({
+      scope: "login:ip",
+      key: ip,
+      maxFailures: MAX_FAILURES_PER_IP,
+    });
+    const acctStatus = getAuthFailureStatus({
+      scope: "login:email",
+      key: email,
+      maxFailures: MAX_FAILURES_PER_ACCOUNT,
+    });
+
+    if (ipStatus.blocked || acctStatus.blocked) {
+      const retryAfter = Math.max(ipStatus.retryAfterSec, acctStatus.retryAfterSec);
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas de login. Aguarde ${Math.ceil(retryAfter / 60)} minuto(s) e tente novamente.`,
+          retryAfterSec: retryAfter,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfter) },
+        }
+      );
+    }
+
     const user = await prisma.adminUser.findUnique({
       where: { email },
       include: {
@@ -24,20 +61,52 @@ export async function POST(req: NextRequest) {
         },
       },
     });
-    if (!user) {
+
+    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
+
+    if (!user || !valid) {
+      const ipFail = recordAuthFailure({
+        scope: "login:ip",
+        key: ip,
+        windowMs: LOGIN_WINDOW_MS,
+        maxFailures: MAX_FAILURES_PER_IP,
+      });
+      const acctFail = recordAuthFailure({
+        scope: "login:email",
+        key: email,
+        windowMs: LOGIN_WINDOW_MS,
+        maxFailures: MAX_FAILURES_PER_ACCOUNT,
+      });
+      const delay = Math.max(ipFail.delayMs, acctFail.delayMs);
+      if (delay > 0) {
+        await sleepMs(delay);
+      }
+
+      if (ipFail.blocked || acctFail.blocked) {
+        const retryAfter = Math.max(ipFail.retryAfterSec, acctFail.retryAfterSec);
+        return NextResponse.json(
+          {
+            error: `Muitas tentativas inválidas. Aguarde ${Math.ceil(retryAfter / 60)} minuto(s) para tentar novamente.`,
+            retryAfterSec: retryAfter,
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(retryAfter) },
+          }
+        );
+      }
+
       return NextResponse.json(
-        { error: "Credenciais inválidas." },
+        {
+          error: "Credenciais inválidas.",
+          requiresChallenge: ipFail.requiresChallenge || acctFail.requiresChallenge,
+        },
         { status: 401 }
       );
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
-    if (!valid) {
-      return NextResponse.json(
-        { error: "Credenciais inválidas." },
-        { status: 401 }
-      );
-    }
+    // Login bem-sucedido: limpa contadores de falha desta conta
+    clearAuthFailures("login:email", email);
 
     const token = signAdminSession({
       id: user.id,

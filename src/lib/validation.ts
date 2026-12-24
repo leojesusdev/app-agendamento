@@ -296,3 +296,74 @@ export function validateRegistrationFields(input: RegisterFields): {
     normalizedWhatsapp: wa.normalized,
   };
 }
+
+export function formatBrazilianPhoneMask(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("55") && digits.length > 11) {
+    digits = digits.slice(2);
+  }
+  digits = digits.slice(0, 11);
+  if (digits.length === 0) return "";
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+export function validatePublicBookingCustomer(params: {
+  customerName: string;
+  customerPhone?: string;
+  requirePhone?: boolean;
+}): {
+  valid: boolean;
+  nameError?: string;
+  phoneError?: string;
+  normalizedPhone: string;
+} {
+  const name = (params.customerName || "").trim();
+  let nameError: string | undefined;
+  let phoneError: string | undefined;
+  let normalizedPhone = "";
+
+  if (name.length < 2) {
+    nameError = "Informe seu nome completo (mínimo 2 letras).";
+  } else if (name.length > 80) {
+    nameError = "O nome deve ter no máximo 80 caracteres.";
+  } else if (!/^[a-zA-ZÀ-ÿ\s'.\-]+$/.test(name)) {
+    nameError = "O nome deve conter apenas letras e espaços.";
+  }
+
+  const rawPhone = (params.customerPhone || "").trim();
+  if (params.requirePhone || rawPhone) {
+    if (!rawPhone) {
+      phoneError = "Informe seu WhatsApp com DDD.";
+    } else if (/[a-zA-ZÀ-ÿ]/.test(rawPhone)) {
+      phoneError = "O WhatsApp não pode conter letras. Digite apenas números com DDD.";
+    } else if (!/^[\d\s()+-]+$/.test(rawPhone)) {
+      phoneError = "Informe apenas números válidos com DDD no WhatsApp.";
+    } else {
+      const digits = rawPhone.replace(/\D/g, "");
+      const local =
+        digits.startsWith("55") && (digits.length === 12 || digits.length === 13)
+          ? digits.slice(2)
+          : digits;
+      const ddd = Number(local.slice(0, 2));
+      if (local.length < 10 || local.length > 11 || ddd < 11 || ddd > 99) {
+        phoneError = "Informe um WhatsApp brasileiro válido com DDD (ex: (11) 99999-8888).";
+      } else if (/^(\d)\1+$/.test(local)) {
+        phoneError = "Número de WhatsApp inválido.";
+      } else {
+        normalizedPhone = `55${local}`;
+      }
+    }
+  }
+
+  return {
+    valid: !nameError && !phoneError,
+    nameError,
+    phoneError,
+    normalizedPhone,
+  };
+}

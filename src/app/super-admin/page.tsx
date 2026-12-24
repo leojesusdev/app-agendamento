@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Settings,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -80,11 +81,18 @@ export default function SuperAdminPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+  const [challengeRequired, setChallengeRequired] = useState(false);
+  const [challengeNums, setChallengeNums] = useState<[number, number]>([3, 4]);
+  const [challengeAnswer, setChallengeAnswer] = useState("");
 
   const [data, setData] = useState<SuperOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<"barbershops" | "tickets">("barbershops");
+  const [tab, setTab] = useState<"barbershops" | "tickets" | "settings">("barbershops");
+
+  const [supportWhatsapp, setSupportWhatsapp] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -103,6 +111,12 @@ export default function SuperAdminPage() {
       if (res.ok) {
         setData(await res.json());
         setIsSuperAdmin(true);
+        const settingsRes = await fetch("/api/super-admin/settings");
+        if (settingsRes.ok) {
+          const s = await settingsRes.json();
+          setSupportWhatsapp(s.supportWhatsapp || "");
+          setSupportEmail(s.supportEmail || "");
+        }
       } else {
         setIsSuperAdmin(false);
       }
@@ -122,9 +136,23 @@ export default function SuperAdminPage() {
     setTimeout(() => setActionMsg(null), 4000);
   }
 
+  function refreshChallenge() {
+    const a = Math.floor(Math.random() * 8) + 2;
+    const b = Math.floor(Math.random() * 8) + 2;
+    setChallengeNums([a, b]);
+    setChallengeAnswer("");
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
+    if (challengeRequired) {
+      if (Number(challengeAnswer.trim()) !== challengeNums[0] + challengeNums[1]) {
+        setLoginError("Resposta da verificação humana incorreta. Tente novamente.");
+        refreshChallenge();
+        return;
+      }
+    }
     setLoginLoading(true);
     try {
       const res = await fetch("/api/admin/login", {
@@ -134,6 +162,10 @@ export default function SuperAdminPage() {
       });
       const json = await res.json();
       if (!res.ok) {
+        if (json.requiresChallenge) {
+          setChallengeRequired(true);
+          refreshChallenge();
+        }
         setLoginError(json.error || "Credenciais inválidas.");
         return;
       }
@@ -141,9 +173,38 @@ export default function SuperAdminPage() {
         setLoginError("Esta conta não tem permissão de Super Admin.");
         return;
       }
+      setChallengeRequired(false);
+      setChallengeAnswer("");
       await loadOverview();
     } finally {
       setLoginLoading(false);
+    }
+  }
+
+  async function saveSupportSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/super-admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supportWhatsapp,
+          supportEmail,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSupportWhatsapp(json.supportWhatsapp || "");
+        setSupportEmail(json.supportEmail || "");
+        notify("ok", "Canais de suporte atualizados com sucesso!");
+      } else {
+        notify("err", json.error || "Erro ao salvar canais de suporte.");
+      }
+    } catch {
+      notify("err", "Erro de conexão ao salvar canais de suporte.");
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -286,7 +347,7 @@ export default function SuperAdminPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@corteagendado.com.br"
+                placeholder="seu@email.com"
                 className="w-full min-h-[48px] rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
               />
             </div>
@@ -321,6 +382,25 @@ export default function SuperAdminPage() {
                 </button>
               </div>
             </div>
+            {challengeRequired && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+                <label
+                  htmlFor="super-challenge"
+                  className="block text-xs font-semibold text-amber-300"
+                >
+                  Verificação de segurança: quanto é {challengeNums[0]} + {challengeNums[1]}?
+                </label>
+                <input
+                  id="super-challenge"
+                  type="number"
+                  required
+                  value={challengeAnswer}
+                  onChange={(e) => setChallengeAnswer(e.target.value)}
+                  placeholder="Digite o resultado"
+                  className="w-full min-h-[44px] rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+            )}
             <button
               type="submit"
               disabled={loginLoading}
@@ -446,6 +526,17 @@ export default function SuperAdminPage() {
           >
             <MessageSquare className="h-4 w-4" />
             Chamados de Suporte ({data?.metrics.openTickets || 0})
+          </button>
+          <button
+            onClick={() => setTab("settings")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
+              tab === "settings"
+                ? "bg-amber-500 text-zinc-950"
+                : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+            Canais de Suporte
           </button>
         </div>
 
@@ -701,6 +792,71 @@ export default function SuperAdminPage() {
                 </form>
               </div>
             ))}
+          </div>
+        )}
+
+        {tab === "settings" && (
+          <div className="mt-5 max-w-2xl">
+            <form
+              onSubmit={saveSupportSettings}
+              className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-5"
+            >
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Canais de Suporte da Plataforma
+                </h2>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Defina ou altere quando desejar os canais exibidos na aba{" "}
+                  <strong className="text-zinc-200">Suporte</strong> de todas as barbearias.
+                  Deixe o WhatsApp em branco para exibir apenas e-mail e chamado interno.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="platform-support-whatsapp"
+                  className="block text-xs uppercase tracking-wider font-semibold text-zinc-400 mb-1.5"
+                >
+                  WhatsApp de Suporte (com DDI e DDD — opcional)
+                </label>
+                <input
+                  id="platform-support-whatsapp"
+                  type="tel"
+                  value={supportWhatsapp}
+                  onChange={(e) => setSupportWhatsapp(e.target.value)}
+                  placeholder="Ex: 5511988887777 (ou deixe vazio para ocultar)"
+                  className="w-full min-h-[48px] rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+                <p className="text-xs text-zinc-500 mt-1">
+                  Informe apenas números com código do país (55) + DDD + número.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="platform-support-email"
+                  className="block text-xs uppercase tracking-wider font-semibold text-zinc-400 mb-1.5"
+                >
+                  E-mail de Suporte
+                </label>
+                <input
+                  id="platform-support-email"
+                  type="email"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  placeholder="Ex: suporte@corteagendado.shop"
+                  className="w-full min-h-[48px] rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-zinc-950 hover:bg-amber-400 transition disabled:opacity-50"
+              >
+                {savingSettings ? "Salvando..." : "Salvar Canais de Suporte"}
+              </button>
+            </form>
           </div>
         )}
       </main>
