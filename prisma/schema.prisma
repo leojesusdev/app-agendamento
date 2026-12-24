@@ -36,6 +36,7 @@ model Barbershop {
   admins              AdminUser[]
   subscription        Subscription?
   supportTickets      SupportTicket[]
+  bookingAccessTokens BookingAccessToken[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -229,4 +230,20 @@ model SupportMessage {
   createdAt  DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+model BookingAccessToken {
+  id            String     @id @default(cuid())
+  tokenHash     String     @unique
+  barbershopId  String
+  barbershop    Barbershop @relation(fields: [barbershopId], references: [id], onDelete: Cascade)
+  customerPhone String
+  appointmentId String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@index([barbershopId, customerPhone])
+  @@index([expiresAt])
 }

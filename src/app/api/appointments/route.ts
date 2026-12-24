@@ -7,7 +7,11 @@ import {
   parseOpeningHours,
   timeToMinutes,
 } from "@/lib/schedule";
-import { generateManageToken, verifyBookingToken } from "@/lib/tokens";
+import {
+  generateManageToken,
+  hashOpaqueToken,
+  verifyBookingAccessToken,
+} from "@/lib/tokens";
 import { sendAppointmentConfirmation } from "@/lib/whatsapp";
 import { requireActiveSubscription } from "@/lib/subscription";
 
@@ -15,7 +19,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const customerName = String(body.customerName || "").trim();
-    const bookingToken = body.bookingToken ? String(body.bookingToken) : "";
+    const bookingToken = body.bookingToken ? String(body.bookingToken).trim() : "";
     const rawPhone = body.customerPhone ? String(body.customerPhone) : "";
     const barberId = String(body.barberId || "");
     const date = String(body.date || "");
@@ -27,27 +31,6 @@ export async function POST(req: NextRequest) {
     if (!customerName || customerName.length < 2) {
       return NextResponse.json(
         { error: "Por favor, informe seu nome." },
-        { status: 400 }
-      );
-    }
-
-    let customerPhone = "";
-    if (bookingToken) {
-      const verified = verifyBookingToken(bookingToken);
-      if (verified) {
-        customerPhone = verified.phone;
-      }
-    }
-    if (!customerPhone && rawPhone) {
-      customerPhone = normalizePhone(rawPhone);
-    }
-
-    if (!customerPhone || customerPhone.length < 10) {
-      return NextResponse.json(
-        {
-          error:
-            "WhatsApp não identificado. Acesse pelo link enviado no WhatsApp ou informe seu número com DDD.",
-        },
         { status: 400 }
       );
     }
@@ -86,6 +69,37 @@ export async function POST(req: NextRequest) {
 
     const blockedRes = await requireActiveSubscription(barbershop.id);
     if (blockedRes) return blockedRes;
+
+    // Se um bookingToken foi enviado, valida estritamente no servidor (uso único, expiração curta, vinculado à barbearia e cliente)
+    let customerPhone = "";
+    if (bookingToken) {
+      const verified = await verifyBookingAccessToken({
+        rawToken: bookingToken,
+        barbershopId: barbershop.id,
+      });
+      if (!verified) {
+        return NextResponse.json(
+          {
+            error:
+              "Este link de agendamento expirou ou já foi utilizado. Solicite um novo link pelo WhatsApp.",
+          },
+          { status: 401 }
+        );
+      }
+      customerPhone = verified.phone;
+    } else if (rawPhone) {
+      customerPhone = normalizePhone(rawPhone);
+    }
+
+    if (!customerPhone || customerPhone.length < 10 || customerPhone.length > 14) {
+      return NextResponse.json(
+        {
+          error:
+            "WhatsApp não identificado. Acesse pelo link enviado no WhatsApp ou informe seu número com DDD.",
+        },
+        { status: 400 }
+      );
+    }
 
     const [services, existingAppointments, blocks] = await Promise.all([
       prisma.service.findMany({
@@ -142,38 +156,76 @@ export async function POST(req: NextRequest) {
     const endTime = minutesToTime(timeToMinutes(startTime) + totalDurationMin);
     const manageToken = generateManageToken();
 
-    const appointment = await prisma.appointment.create({
-      data: {
-        barbershopId: barbershop.id,
-        manageToken,
-        customerName,
-        customerPhone,
-        barberId,
-        date,
-        startTime,
-        endTime,
-        totalPriceCents,
-        totalCostCents,
-        commissionPct,
-        commissionCents,
-        netProfitCents,
-        totalDurationMin,
-        status: "CONFIRMED",
-        services: {
-          create: services.map((s) => ({
-            serviceId: s.id,
-            serviceName: s.name,
-            priceCents: s.priceCents,
-            costCents: s.costCents,
-            durationMin: s.durationMin,
-          })),
-        },
-      },
-      include: {
-        barber: true,
-        services: true,
-      },
-    });
+    let appointment;
+    try {
+      appointment = await prisma.$transaction(async (tx) => {
+        const created = await tx.appointment.create({
+          data: {
+            barbershopId: barbershop.id,
+            manageToken,
+            customerName,
+            customerPhone,
+            barberId,
+            date,
+            startTime,
+            endTime,
+            totalPriceCents,
+            totalCostCents,
+            commissionPct,
+            commissionCents,
+            netProfitCents,
+            totalDurationMin,
+            status: "CONFIRMED",
+            services: {
+              create: services.map((s) => ({
+                serviceId: s.id,
+                serviceName: s.name,
+                priceCents: s.priceCents,
+                costCents: s.costCents,
+                durationMin: s.durationMin,
+              })),
+            },
+          },
+          include: {
+            barber: true,
+            services: true,
+          },
+        });
+
+        if (bookingToken) {
+          const now = new Date();
+          const consumed = await tx.bookingAccessToken.updateMany({
+            where: {
+              tokenHash: hashOpaqueToken(bookingToken),
+              barbershopId: barbershop.id,
+              usedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: now },
+            },
+            data: {
+              usedAt: now,
+              appointmentId: created.id,
+            },
+          });
+          if (consumed.count !== 1) {
+            throw new Error("BOOKING_TOKEN_CONSUMED");
+          }
+        }
+
+        return created;
+      });
+    } catch (txErr) {
+      if (txErr instanceof Error && txErr.message === "BOOKING_TOKEN_CONSUMED") {
+        return NextResponse.json(
+          {
+            error:
+              "Este link de agendamento expirou ou já foi utilizado. Solicite um novo link pelo WhatsApp.",
+          },
+          { status: 401 }
+        );
+      }
+      throw txErr;
+    }
 
     await sendAppointmentConfirmation({
       barbershopId: barbershop.id,

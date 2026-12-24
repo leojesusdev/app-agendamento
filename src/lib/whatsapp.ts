@@ -1,11 +1,39 @@
 import { prisma } from "./prisma";
-import { signBookingToken } from "./tokens";
+import { issueBookingAccessToken, maskSensitiveTokens } from "./tokens";
 import { getBarbershopPublicUrl } from "./tenant";
 import {
   formatDateWithWeekdayBR,
   formatPriceBRL,
   normalizePhone,
 } from "./schedule";
+
+/**
+ * Returns true if the JID or phone string belongs to a WhatsApp group, broadcast,
+ * newsletter/channel, or anything other than an individual 1-to-1 chat.
+ */
+export function isNonIndividualWhatsAppTarget(rawJidOrPhone: string): boolean {
+  const value = String(rawJidOrPhone || "").trim().toLowerCase();
+  if (!value) return true;
+  if (
+    value.endsWith("@g.us") ||
+    value.endsWith("@newsletter") ||
+    value.endsWith("@broadcast") ||
+    value.endsWith("@lid") ||
+    value.includes("broadcast") ||
+    value.includes("group")
+  ) {
+    return true;
+  }
+  if (value.includes("@") && !value.endsWith("@s.whatsapp.net")) {
+    return true;
+  }
+  const digits = value.replace(/@.*$/, "").replace(/\D/g, "");
+  // Standard E.164 individual phone numbers have 10–14 digits; WhatsApp group IDs have 15–18+ digits
+  if (digits.length < 10 || digits.length > 14) {
+    return true;
+  }
+  return false;
+}
 
 export function getAppBaseUrl(requestUrl?: string): string {
   if (process.env.APP_URL) {
@@ -26,6 +54,10 @@ export async function sendWhatsAppMessage(params: {
   phone: string;
   body: string;
 }) {
+  if (isNonIndividualWhatsAppTarget(params.phone)) {
+    throw new Error("Envio bloqueado: destinatário não é uma conversa individual.");
+  }
+
   const phone = normalizePhone(params.phone);
   const barbershop = await prisma.barbershop.findUnique({
     where: { id: params.barbershopId },
@@ -113,12 +145,15 @@ export async function sendWhatsAppMessage(params: {
     status = "FAILED";
   }
 
+  // Nunca armazena tokens completos no histórico do banco
+  const sanitizedBody = maskSensitiveTokens(params.body);
+
   return prisma.whatsAppMessage.create({
     data: {
       barbershopId: params.barbershopId,
       phone,
       direction: "OUTBOUND",
-      body: params.body,
+      body: sanitizedBody,
       provider,
       status,
     },
@@ -131,6 +166,10 @@ export async function handleInboundWhatsAppMessage(params: {
   text: string;
   requestUrl?: string;
 }) {
+  if (isNonIndividualWhatsAppTarget(params.phone)) {
+    return { ignored: true as const };
+  }
+
   const phone = normalizePhone(params.phone);
   const barbershop = await prisma.barbershop.findUnique({
     where: { id: params.barbershopId },
@@ -147,15 +186,18 @@ export async function handleInboundWhatsAppMessage(params: {
       barbershopId: barbershop.id,
       phone,
       direction: "INBOUND",
-      body: params.text.trim() || "Olá",
+      body: maskSensitiveTokens(params.text.trim() || "Olá"),
       provider,
       status: "DELIVERED",
     },
   });
 
-  const token = signBookingToken(phone);
+  const { rawToken } = await issueBookingAccessToken({
+    barbershopId: barbershop.id,
+    customerPhone: phone,
+  });
   const publicBase = getBarbershopPublicUrl(barbershop.slug, params.requestUrl);
-  const bookingUrl = `${publicBase}?t=${token}`;
+  const bookingUrl = `${publicBase}?t=${rawToken}`;
 
   const template =
     barbershop.welcomeMessage ||
@@ -171,7 +213,7 @@ export async function handleInboundWhatsAppMessage(params: {
     body: replyText,
   });
 
-  return { bookingUrl, outbound };
+  return { ignored: false as const, outbound };
 }
 
 export async function sendAppointmentConfirmation(params: {
@@ -244,12 +286,16 @@ export async function sendAppointmentCancellation(params: {
   barbershopName: string;
   requestUrl?: string;
 }) {
-  const token = signBookingToken(normalizePhone(params.customerPhone));
+  const normalizedPhone = normalizePhone(params.customerPhone);
+  const { rawToken } = await issueBookingAccessToken({
+    barbershopId: params.barbershopId,
+    customerPhone: normalizedPhone,
+  });
   const publicBase = getBarbershopPublicUrl(
     params.barbershopSlug,
     params.requestUrl
   );
-  const bookingUrl = `${publicBase}?t=${token}`;
+  const bookingUrl = `${publicBase}?t=${rawToken}`;
 
   const body = [
     `❌ *Agendamento Cancelado — ${params.barbershopName}*`,

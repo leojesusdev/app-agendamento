@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getOwnerSession } from "@/lib/tokens";
 import { requireActiveSubscription } from "@/lib/subscription";
 import { sendAppointmentCancellation } from "@/lib/whatsapp";
+import { isAppointmentInFutureBR } from "@/lib/schedule";
 
 export async function PATCH(
   req: NextRequest,
@@ -32,6 +33,19 @@ export async function PATCH(
     return NextResponse.json(
       { error: "Agendamento não encontrado." },
       { status: 404 }
+    );
+  }
+
+  if (
+    status === "COMPLETED" &&
+    isAppointmentInFutureBR(existing.date, existing.startTime)
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Não é possível concluir um agendamento futuro antes da data e horário marcados.",
+      },
+      { status: 400 }
     );
   }
 

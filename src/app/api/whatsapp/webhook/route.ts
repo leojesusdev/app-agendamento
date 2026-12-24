@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { handleInboundWhatsAppMessage } from "@/lib/whatsapp";
+import {
+  handleInboundWhatsAppMessage,
+  isNonIndividualWhatsAppTarget,
+} from "@/lib/whatsapp";
 import { extractSubdomainFromHost } from "@/lib/tenant";
 
 // Meta WhatsApp Cloud API webhook verification
@@ -9,7 +12,7 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
   const expectedToken =
-    process.env.META_WHATSAPP_VERIFY_TOKEN || "agendabarber-verify";
+    process.env.META_WHATSAPP_VERIFY_TOKEN || "corteagendado-verify";
 
   if (mode === "subscribe" && token === expectedToken && challenge) {
     return new NextResponse(challenge, { status: 200 });
@@ -17,36 +20,34 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ status: "webhook active" });
 }
 
-// Handles inbound messages from Meta Cloud API, Evolution API, or generic payloads
-// Identify barbershop via ?slug=..., subdomain, Evolution `instance`, or Meta `phone_number_id`
+// Handles inbound messages from Meta Cloud API or Evolution API
+// Strictly ignores groups, channels, and broadcasts — never stores group content.
 export async function POST(req: NextRequest) {
   try {
     const payload = await req.json();
-    let phone = "";
+    let rawTarget = "";
     let text = "";
 
     const metaValue = payload?.entry?.[0]?.changes?.[0]?.value;
     const metaMsg = metaValue?.messages?.[0];
     if (metaMsg?.from) {
-      phone = String(metaMsg.from);
+      rawTarget = String(metaMsg.from);
       text = String(metaMsg.text?.body || "Olá");
     }
 
-    if (!phone && payload?.data?.key?.remoteJid && !payload?.data?.key?.fromMe) {
-      const remoteJid = String(payload.data.key.remoteJid);
-      // Ignora grupos (@g.us), canais (@newsletter) e status (status@broadcast)
-      if (
-        remoteJid.endsWith("@g.us") ||
-        remoteJid.endsWith("@newsletter") ||
-        remoteJid === "status@broadcast" ||
-        !remoteJid.endsWith("@s.whatsapp.net")
-      ) {
-        return NextResponse.json({
-          ignored: true,
-          reason: "non_individual_chat",
-        });
+    if (!rawTarget && payload?.data?.key?.remoteJid) {
+      if (payload?.data?.key?.fromMe) {
+        return NextResponse.json({ ignored: true });
       }
-      phone = remoteJid.replace(/@.*$/, "");
+      // Mensagens de grupo no Evolution/Baileys trazem remoteJid @g.us ou key.participant preenchido
+      if (payload?.data?.key?.participant) {
+        return NextResponse.json({ ignored: true });
+      }
+      const remoteJid = String(payload.data.key.remoteJid);
+      if (isNonIndividualWhatsAppTarget(remoteJid)) {
+        return NextResponse.json({ ignored: true });
+      }
+      rawTarget = remoteJid;
       text = String(
         payload.data.message?.conversation ||
           payload.data.message?.extendedTextMessage?.text ||
@@ -54,14 +55,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!phone && payload?.phone) {
-      phone = String(payload.phone);
+    if (!rawTarget && payload?.phone) {
+      rawTarget = String(payload.phone);
       text = String(payload.text || "Olá");
     }
 
-    if (!phone) {
+    if (!rawTarget || isNonIndividualWhatsAppTarget(rawTarget)) {
       return NextResponse.json({ ignored: true });
     }
+
+    const phone = rawTarget.replace(/@.*$/, "");
 
     // Resolve barbershop
     const slug = (
@@ -92,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     if (!barbershop) {
       return NextResponse.json(
-        { error: "Barbearia não identificada para este webhook." },
+        { error: "Barbearia não identificada." },
         { status: 404 }
       );
     }
@@ -104,10 +107,13 @@ export async function POST(req: NextRequest) {
       requestUrl: req.url,
     });
 
+    if (result.ignored) {
+      return NextResponse.json({ ignored: true });
+    }
+
     return NextResponse.json({
       ok: true,
       barbershop: barbershop.slug,
-      bookingUrl: result.bookingUrl,
     });
   } catch (error) {
     console.error("WhatsApp webhook error:", error);

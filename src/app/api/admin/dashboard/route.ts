@@ -6,6 +6,7 @@ import {
   formatDateBR,
   getDayOfWeekFromDateStr,
   getTodayDateBR,
+  isAppointmentInFutureBR,
   WEEKDAY_NAMES_PT,
 } from "@/lib/schedule";
 
@@ -74,8 +75,18 @@ export async function GET(req: NextRequest) {
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
     });
 
-    // Regra de negócio: valores só são computados após o status CONCLUÍDO (COMPLETED)
-    const isCompleted = (status: string) => status === "COMPLETED";
+    // Regra P0.3:
+    // - Receita realizada: SOMENTE concluídos cuja data/hora já chegou (nunca futuros).
+    // - Receita prevista: confirmados (ou eventuais legados futuros marcados concluídos).
+    // - Taxa de conclusão: SOMENTE sobre agendamentos já devidos (data/hora <= agora, não cancelados).
+    const isFuture = (a: { date: string; startTime: string }) =>
+      isAppointmentInFutureBR(a.date, a.startTime);
+    const isRealized = (a: { status: string; date: string; startTime: string }) =>
+      a.status === "COMPLETED" && !isFuture(a);
+    const isForecast = (a: { status: string; date: string; startTime: string }) =>
+      a.status === "CONFIRMED" || (a.status === "COMPLETED" && isFuture(a));
+    const isDueNonCanceled = (a: { status: string; date: string; startTime: string }) =>
+      a.status !== "CANCELED" && !isFuture(a);
 
     // Filter for the selected period (date overrides month/year)
     const inPeriod = (apptDate: string) => {
@@ -86,18 +97,27 @@ export async function GET(req: NextRequest) {
     };
 
     const periodAll = allAppointments.filter((a) => inPeriod(a.date));
-    const periodValid = periodAll.filter((a) => isCompleted(a.status));
-    const pendingConfirmedCount = periodAll.filter(
-      (a) => a.status === "CONFIRMED"
-    ).length;
+    const periodValid = periodAll.filter((a) => isRealized(a));
+    const periodForecastList = periodAll.filter((a) => isForecast(a));
+    const periodDueList = periodAll.filter((a) => isDueNonCanceled(a));
+    const pendingConfirmedCount = periodForecastList.length;
     const canceledCount = periodAll.filter((a) => a.status === "CANCELED").length;
+    const dueCount = periodDueList.length;
+    const completionRatePct =
+      dueCount > 0 ? Math.round((periodValid.length / dueCount) * 100) : null;
 
-    // Quick fixed cards: Today & This Month (apenas concluídos)
+    // Quick fixed cards: Today & This Month (apenas realizados)
     const todayValid = allAppointments.filter(
-      (a) => a.date === today && isCompleted(a.status)
+      (a) => a.date === today && isRealized(a)
+    );
+    const todayForecastList = allAppointments.filter(
+      (a) => a.date === today && isForecast(a)
     );
     const thisMonthValid = allAppointments.filter(
-      (a) => a.date.startsWith(currentMonth) && isCompleted(a.status)
+      (a) => a.date.startsWith(currentMonth) && isRealized(a)
+    );
+    const thisMonthForecastList = allAppointments.filter(
+      (a) => a.date.startsWith(currentMonth) && isForecast(a)
     );
 
     const summarize = (list: typeof allAppointments) => {
@@ -121,16 +141,19 @@ export async function GET(req: NextRequest) {
     };
 
     const periodSummary = summarize(periodValid);
+    const periodForecast = summarize(periodForecastList);
     const todaySummary = summarize(todayValid);
+    const todayForecast = summarize(todayForecastList);
     const thisMonthSummary = summarize(thisMonthValid);
+    const thisMonthForecast = summarize(thisMonthForecastList);
 
-    // Monthly series for the selected year (12 months)
+    // Monthly series for the selected year (12 months — apenas realizados)
     const seriesYear = year === "all" ? currentYear : year;
     const monthlySeries = MONTH_LABELS.map((label, idx) => {
       const mm = String(idx + 1).padStart(2, "0");
       const prefix = `${seriesYear}-${mm}`;
       const items = allAppointments.filter(
-        (a) => a.date.startsWith(prefix) && isCompleted(a.status)
+        (a) => a.date.startsWith(prefix) && isRealized(a)
       );
       const s = summarize(items);
       return {
@@ -310,9 +333,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       filters: { year, month, date, seriesYear },
       availableYears,
-      today: { date: today, ...todaySummary },
-      thisMonth: { month: currentMonth, ...thisMonthSummary },
-      period: { ...periodSummary, pendingConfirmedCount, canceledCount },
+      today: { date: today, ...todaySummary, forecast: todayForecast },
+      thisMonth: {
+        month: currentMonth,
+        ...thisMonthSummary,
+        forecast: thisMonthForecast,
+      },
+      period: {
+        ...periodSummary,
+        pendingConfirmedCount,
+        canceledCount,
+        dueCount,
+        completionRatePct,
+        forecast: periodForecast,
+      },
       highlights: {
         mostBookedService,
         mostProfitableService,

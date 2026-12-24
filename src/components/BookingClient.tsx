@@ -63,6 +63,7 @@ interface Service {
 
 interface WhatsAppSession {
   verified: boolean;
+  expiredOrInvalid?: boolean;
   phoneDisplay: string;
   knownName: string | null;
 }
@@ -540,6 +541,21 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               </p>
               <p className="text-xs text-[#A7F3D0]">
                 Ao finalizar, enviaremos a confirmação direto no seu WhatsApp.
+              </p>
+            </div>
+          </div>
+        )}
+        {waSession?.expiredOrInvalid && (
+          <div
+            role="alert"
+            className="mb-5 px-4 py-3 rounded-[10px] bg-amber-950/50 border border-amber-500/40 flex items-start gap-3 text-sm text-amber-100"
+          >
+            <AlertCircle className="w-5 h-5 text-[#F59E0B] shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Link de agendamento expirado ou já utilizado</p>
+              <p className="text-xs text-amber-200/90 mt-0.5">
+                Por segurança, links enviados no WhatsApp são de uso único e têm validade curta.
+                Solicite um novo link pelo WhatsApp ou informe seu número ao confirmar.
               </p>
             </div>
           </div>

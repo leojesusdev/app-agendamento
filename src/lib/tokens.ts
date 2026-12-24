@@ -51,18 +51,134 @@ function verifySignedPayload<T>(token: string): T | null {
   }
 }
 
-export function signBookingToken(phone: string): string {
-  return signPayload({
-    type: "booking",
-    phone,
-    exp: Date.now() + 1000 * 60 * 60 * 48, // 48 hours
-  });
+import { prisma } from "./prisma";
+
+const DEFAULT_BOOKING_TOKEN_TTL_MIN = 30;
+
+export function getBookingTokenTtlMinutes(): number {
+  const raw = Number(process.env.BOOKING_TOKEN_TTL_MIN || DEFAULT_BOOKING_TOKEN_TTL_MIN);
+  if (!Number.isFinite(raw) || raw < 5 || raw > 1440) {
+    return DEFAULT_BOOKING_TOKEN_TTL_MIN;
+  }
+  return Math.round(raw);
 }
 
-export function verifyBookingToken(token: string): { phone: string } | null {
-  const data = verifySignedPayload<{ type: string; phone: string }>(token);
-  if (!data || data.type !== "booking" || !data.phone) return null;
-  return { phone: data.phone };
+export function hashOpaqueToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
+/**
+ * Masks booking (?t=...) and management (/agendamento/...) tokens before storing
+ * in WhatsApp history, logs, or returning to admin panels.
+ */
+export function maskSensitiveTokens(text: string): string {
+  return text
+    .replace(/([?&]t=)([^&\s]+)/gi, "$1[TOKEN_OCULTO]")
+    .replace(/(\/agendamento\/)([A-Za-z0-9_-]{8,})/gi, "$1[TOKEN_OCULTO]");
+}
+
+/**
+ * Issues a short-lived, single-use, revocable booking token bound to barbershop + customer phone.
+ * Automatically revokes any previous unused tokens for the same customer in this barbershop.
+ */
+export async function issueBookingAccessToken(params: {
+  barbershopId: string;
+  customerPhone: string;
+}): Promise<{ rawToken: string; expiresAt: Date }> {
+  const rawToken = crypto.randomBytes(24).toString("base64url");
+  const tokenHash = hashOpaqueToken(rawToken);
+  const ttlMin = getBookingTokenTtlMinutes();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMin * 60 * 1000);
+
+  await prisma.$transaction([
+    prisma.bookingAccessToken.updateMany({
+      where: {
+        barbershopId: params.barbershopId,
+        customerPhone: params.customerPhone,
+        usedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
+    }),
+    prisma.bookingAccessToken.create({
+      data: {
+        tokenHash,
+        barbershopId: params.barbershopId,
+        customerPhone: params.customerPhone,
+        expiresAt,
+      },
+    }),
+  ]);
+
+  return { rawToken, expiresAt };
+}
+
+/**
+ * Verifies an active, unconsumed, non-revoked, non-expired booking token bound to a barbershop.
+ * Legacy HMAC tokens (with a dot separator) are always rejected.
+ */
+export async function verifyBookingAccessToken(params: {
+  rawToken: string;
+  barbershopId: string;
+}): Promise<{ phone: string; tokenId: string } | null> {
+  const raw = params.rawToken.trim();
+  if (!raw || raw.includes(".") || raw.length < 16 || raw.length > 128) {
+    return null;
+  }
+
+  const tokenHash = hashOpaqueToken(raw);
+  const record = await prisma.bookingAccessToken.findUnique({
+    where: { tokenHash },
+  });
+
+  if (!record) return null;
+  if (record.barbershopId !== params.barbershopId) return null;
+  if (record.usedAt !== null || record.revokedAt !== null) return null;
+  if (record.expiresAt <= new Date()) return null;
+
+  return { phone: record.customerPhone, tokenId: record.id };
+}
+
+/**
+ * Atomically consumes a single-use booking token and binds it to the created appointment.
+ * Returns false if already used, expired, revoked, or bound to another barbershop.
+ */
+export async function consumeBookingAccessToken(params: {
+  rawToken: string;
+  barbershopId: string;
+  appointmentId: string;
+}): Promise<boolean> {
+  const raw = params.rawToken.trim();
+  if (!raw || raw.includes(".")) return false;
+
+  const tokenHash = hashOpaqueToken(raw);
+  const now = new Date();
+  const res = await prisma.bookingAccessToken.updateMany({
+    where: {
+      tokenHash,
+      barbershopId: params.barbershopId,
+      usedAt: null,
+      revokedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: {
+      usedAt: now,
+      appointmentId: params.appointmentId,
+    },
+  });
+
+  return res.count === 1;
+}
+
+export async function revokeBookingAccessToken(rawToken: string): Promise<void> {
+  const raw = rawToken.trim();
+  if (!raw) return;
+  const tokenHash = hashOpaqueToken(raw);
+  await prisma.bookingAccessToken.updateMany({
+    where: { tokenHash, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
 }
 
 export function generateManageToken(): string {

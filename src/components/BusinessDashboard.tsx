@@ -54,11 +54,14 @@ interface DashboardResponse {
     seriesYear: string;
   };
   availableYears: string[];
-  today: FinancialSummary & { date: string };
-  thisMonth: FinancialSummary & { month: string };
+  today: FinancialSummary & { date: string; forecast?: FinancialSummary };
+  thisMonth: FinancialSummary & { month: string; forecast?: FinancialSummary };
   period: FinancialSummary & {
     pendingConfirmedCount: number;
     canceledCount: number;
+    dueCount?: number;
+    completionRatePct?: number | null;
+    forecast?: FinancialSummary;
   };
   highlights: {
     mostBookedService: ServiceRankItem | null;
@@ -277,11 +280,11 @@ export default function BusinessDashboard() {
         </div>
 
         <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300">
-          Contabilizando apenas serviços <strong>Concluídos</strong>
+          <strong>Receita realizada:</strong> apenas serviços concluídos na data/hora devida
           {data.period.pendingConfirmedCount > 0 && (
-            <span className="text-zinc-400">
+            <span className="text-zinc-300">
               {" "}
-              ({data.period.pendingConfirmedCount} confirmado(s) aguardando conclusão)
+              • <strong>{data.period.pendingConfirmedCount}</strong> previsto(s) aguardando atendimento
             </span>
           )}
         </div>
@@ -296,18 +299,18 @@ export default function BusinessDashboard() {
         </button>
       </div>
 
-      {/* Top Financial KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* Top Financial KPIs — Realizado vs Previsto */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Faturamento Bruto (Período)</span>
+            <span>Receita Realizada</span>
             <DollarSign className="w-4 h-4 text-[#D97706]" />
           </div>
-          <p className="text-2xl font-bold text-[#D97706]">
+          <p className="text-2xl font-bold text-[#D97706] tabular-nums">
             {formatPrice(data.period.grossRevenueCents)}
           </p>
           <p className="text-[11px] text-zinc-400">
-            {data.period.count} atendimento(s) • Ticket médio{" "}
+            {data.period.count} concluído(s) • Ticket{" "}
             <strong className="text-zinc-200">
               {formatPrice(data.period.avgTicketCents)}
             </strong>
@@ -316,10 +319,10 @@ export default function BusinessDashboard() {
 
         <div className="bg-[#27272A] border border-emerald-500/30 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Lucro Líquido (Período)</span>
+            <span>Lucro Realizado</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
-          <p className="text-2xl font-bold text-emerald-400">
+          <p className="text-2xl font-bold text-emerald-400 tabular-nums">
             {formatPrice(data.period.netProfitCents)}
           </p>
           <p className="text-[11px] text-zinc-400">
@@ -328,31 +331,51 @@ export default function BusinessDashboard() {
           </p>
         </div>
 
-        <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5">
+        <div className="bg-[#27272A] border border-sky-500/30 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Lucro de Hoje</span>
-            <Calendar className="w-4 h-4 text-[#D97706]" />
+            <span>Receita Prevista</span>
+            <Clock className="w-4 h-4 text-sky-400" />
           </div>
-          <p className="text-2xl font-bold text-[#F4F4F5]">
-            {formatPrice(data.today.netProfitCents)}
+          <p className="text-2xl font-bold text-sky-300 tabular-nums">
+            {formatPrice(data.period.forecast?.grossRevenueCents ?? 0)}
           </p>
           <p className="text-[11px] text-zinc-400">
-            Bruto: {formatPrice(data.today.grossRevenueCents)} ({data.today.count}{" "}
-            atend.)
+            {data.period.forecast?.count ?? data.period.pendingConfirmedCount} confirmado(s) • Lucro est.{" "}
+            <strong className="text-zinc-200">
+              {formatPrice(data.period.forecast?.netProfitCents ?? 0)}
+            </strong>
           </p>
         </div>
 
         <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Lucro do Mês Atual</span>
+            <span>Taxa de Conclusão</span>
+            <Award className="w-4 h-4 text-[#D97706]" />
+          </div>
+          <p className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
+            {data.period.completionRatePct !== null &&
+            data.period.completionRatePct !== undefined
+              ? `${data.period.completionRatePct}%`
+              : "—"}
+          </p>
+          <p className="text-[11px] text-zinc-400">
+            {(data.period.dueCount ?? 0) > 0
+              ? `${data.period.count} de ${data.period.dueCount} devido(s)`
+              : "Sem atendimentos devidos"}
+          </p>
+        </div>
+
+        <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Hoje / Mês Atual</span>
             <Flame className="w-4 h-4 text-[#D97706]" />
           </div>
-          <p className="text-2xl font-bold text-[#F4F4F5]">
+          <p className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
             {formatPrice(data.thisMonth.netProfitCents)}
           </p>
           <p className="text-[11px] text-zinc-400">
-            Bruto: {formatPrice(data.thisMonth.grossRevenueCents)} (
-            {data.thisMonth.count} atend.)
+            Hoje: {formatPrice(data.today.grossRevenueCents)} ({data.today.count}) • Previsto hoje:{" "}
+            {formatPrice(data.today.forecast?.grossRevenueCents ?? 0)}
           </p>
         </div>
       </div>

@@ -1760,16 +1760,50 @@ export default function AdminDashboard() {
                                   </div>
 
                                   <div className="flex items-center gap-2 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateAppointmentStatus(appt.id, "COMPLETED")
-                                      }
-                                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
-                                    >
-                                      <CheckCircle2 className="w-3.5 h-3.5" />
-                                      Concluir
-                                    </button>
+                                    {(() => {
+                                      const nowBr = new Date();
+                                      const todayStr = new Intl.DateTimeFormat("en-CA", {
+                                        timeZone: "America/Sao_Paulo",
+                                        year: "numeric",
+                                        month: "2-digit",
+                                        day: "2-digit",
+                                      }).format(nowBr);
+                                      const nowParts = new Intl.DateTimeFormat("en-GB", {
+                                        timeZone: "America/Sao_Paulo",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        hour12: false,
+                                      }).formatToParts(nowBr);
+                                      const nowMins =
+                                        Number(nowParts.find((p) => p.type === "hour")?.value || 0) * 60 +
+                                        Number(nowParts.find((p) => p.type === "minute")?.value || 0);
+                                      const [sh, sm] = appt.startTime.split(":").map(Number);
+                                      const apptMins = sh * 60 + sm;
+                                      const isFutureAppt =
+                                        appt.date > todayStr ||
+                                        (appt.date === todayStr && apptMins > nowMins);
+
+                                      return isFutureAppt ? (
+                                        <span
+                                          title="Só é possível concluir na data e horário marcados"
+                                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-xs font-medium flex items-center gap-1 cursor-not-allowed"
+                                        >
+                                          <Clock className="w-3.5 h-3.5" />
+                                          Aguardando horário
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateAppointmentStatus(appt.id, "COMPLETED")
+                                          }
+                                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          Concluir
+                                        </button>
+                                      );
+                                    })()}
                                     {confirmCancelApptId === appt.id ? (
                                       <div className="flex items-center gap-1.5">
                                         <button

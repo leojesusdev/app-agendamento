@@ -39,6 +39,41 @@ async function main() {
     },
   });
 
+  // Limpeza de segurança P0: remove mensagens antigas de grupos e mascara tokens já salvos no histórico
+  const legacyLogs = await prisma.whatsAppMessage.findMany({
+    select: { id: true, phone: true, body: true },
+  });
+  const groupIdsToDelete: string[] = [];
+  for (const log of legacyLogs) {
+    const digits = log.phone.replace(/\D/g, "");
+    if (
+      digits.length < 10 ||
+      digits.length > 14 ||
+      log.phone.includes("@g.us") ||
+      log.phone.includes("broadcast")
+    ) {
+      groupIdsToDelete.push(log.id);
+      continue;
+    }
+    const masked = log.body
+      .replace(/([?&]t=)([^&\s]+)/gi, "$1[TOKEN_OCULTO]")
+      .replace(/(\/agendamento\/)([A-Za-z0-9_-]{8,})/gi, "$1[TOKEN_OCULTO]");
+    if (masked !== log.body) {
+      await prisma.whatsAppMessage.update({
+        where: { id: log.id },
+        data: { body: masked },
+      });
+    }
+  }
+  if (groupIdsToDelete.length > 0) {
+    await prisma.whatsAppMessage.deleteMany({
+      where: { id: { in: groupIdsToDelete } },
+    });
+    console.log(
+      `[P0] Removidas ${groupIdsToDelete.length} mensagens antigas de grupos do histórico.`
+    );
+  }
+
   if (process.env.SEED_DEMO !== "true") {
     console.log("Seed de produção concluído! Super Admin garantido:", superEmail);
     return;

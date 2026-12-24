@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseOpeningHours, formatPhoneDisplay } from "@/lib/schedule";
-import { verifyBookingToken } from "@/lib/tokens";
+import { verifyBookingAccessToken } from "@/lib/tokens";
 import { extractSubdomainFromHost } from "@/lib/tenant";
 import { getEvaluatedSubscription } from "@/lib/subscription";
 
@@ -67,12 +67,16 @@ export async function GET(req: NextRequest) {
 
     let whatsappSession: {
       verified: boolean;
+      expiredOrInvalid?: boolean;
       phoneDisplay: string;
       knownName: string | null;
     } | null = null;
 
     if (token) {
-      const verified = verifyBookingToken(token);
+      const verified = await verifyBookingAccessToken({
+        rawToken: token,
+        barbershopId: barbershop.id,
+      });
       if (verified) {
         const lastAppt = await prisma.appointment.findFirst({
           where: {
@@ -86,6 +90,13 @@ export async function GET(req: NextRequest) {
           verified: true,
           phoneDisplay: formatPhoneDisplay(verified.phone),
           knownName: lastAppt?.customerName ?? null,
+        };
+      } else {
+        whatsappSession = {
+          verified: false,
+          expiredOrInvalid: true,
+          phoneDisplay: "",
+          knownName: null,
         };
       }
     }

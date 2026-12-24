@@ -82,6 +82,16 @@ export function getCurrentMinutesBR(): number {
   return hour * 60 + minute;
 }
 
+export function isAppointmentInFutureBR(
+  dateStr: string,
+  startTime: string
+): boolean {
+  const today = getTodayDateBR();
+  if (dateStr > today) return true;
+  if (dateStr < today) return false;
+  return timeToMinutes(startTime) > getCurrentMinutesBR();
+}
+
 export function formatDateBR(dateStr: string): string {
   const [year, month, day] = dateStr.split("-");
   return `${day}/${month}/${year}`;
