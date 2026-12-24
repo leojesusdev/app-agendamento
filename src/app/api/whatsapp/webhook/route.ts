@@ -33,7 +33,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (!phone && payload?.data?.key?.remoteJid && !payload?.data?.key?.fromMe) {
-      phone = String(payload.data.key.remoteJid).replace(/@.*$/, "");
+      const remoteJid = String(payload.data.key.remoteJid);
+      // Ignora grupos (@g.us), canais (@newsletter) e status (status@broadcast)
+      if (
+        remoteJid.endsWith("@g.us") ||
+        remoteJid.endsWith("@newsletter") ||
+        remoteJid === "status@broadcast" ||
+        !remoteJid.endsWith("@s.whatsapp.net")
+      ) {
+        return NextResponse.json({
+          ignored: true,
+          reason: "non_individual_chat",
+        });
+      }
+      phone = remoteJid.replace(/@.*$/, "");
       text = String(
         payload.data.message?.conversation ||
           payload.data.message?.extendedTextMessage?.text ||

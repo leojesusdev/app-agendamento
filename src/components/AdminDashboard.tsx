@@ -222,6 +222,7 @@ export default function AdminDashboard() {
   const [filterDate, setFilterDate] = useState<string>("");
   const [filterBarberId, setFilterBarberId] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [waLogFilter, setWaLogFilter] = useState<"ALL" | "INBOUND" | "OUTBOUND">("ALL");
 
   // Change Password form
   const [pwdForm, setPwdForm] = useState({
@@ -3387,59 +3388,171 @@ export default function AdminDashboard() {
         )}
 
         {/* WHATSAPP LOGS TAB */}
-        {tab === "whatsapp" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-serif text-xl font-bold">
-                Histórico de Mensagens WhatsApp
-              </h2>
-              <button
-                type="button"
-                onClick={() => setTab("config")}
-                className="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold"
-              >
-                Configurar WhatsApp
-              </button>
-            </div>
+        {tab === "whatsapp" && (() => {
+          const filteredLogs = logs.filter((l) =>
+            waLogFilter === "ALL" ? true : l.direction === waLogFilter
+          );
 
-            {logs.length === 0 ? (
-              <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
-                Nenhuma mensagem registrada ainda. Conecte seu WhatsApp em Configurações para iniciar os envios automáticos.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {logs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 space-y-1.5"
+          function formatWaPhone(raw: string) {
+            const digits = raw.replace(/\D/g, "");
+            if (digits.length > 14) return `Grupo (${digits.slice(-6)})`;
+            if (digits.length === 13 && digits.startsWith("55")) {
+              return `+55 (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`;
+            }
+            if (digits.length === 12 && digits.startsWith("55")) {
+              return `+55 (${digits.slice(2, 4)}) ${digits.slice(4, 8)}-${digits.slice(8)}`;
+            }
+            if (digits.length === 11) {
+              return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+            }
+            return raw;
+          }
+
+          function renderFormattedBody(text: string) {
+            const parts = text.split(/(https?:\/\/[^\s]+)/g);
+            return parts.map((part, idx) =>
+              /^https?:\/\//.test(part) ? (
+                <a
+                  key={idx}
+                  href={part}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#F59E0B] underline break-all hover:opacity-80"
+                >
+                  {part}
+                </a>
+              ) : (
+                <span key={idx}>{part}</span>
+              )
+            );
+          }
+
+          return (
+            <div className="space-y-4 overflow-x-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-xl font-bold">
+                    Mensagens WhatsApp
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Histórico de mensagens recebidas e confirmações enviadas automaticamente.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadAllData}
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
                   >
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-semibold ${
-                            log.direction === "INBOUND"
-                              ? "bg-sky-500/15 text-sky-300"
-                              : "bg-emerald-500/15 text-emerald-300"
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Atualizar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("config")}
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition"
+                  >
+                    Configurar WhatsApp
+                  </button>
+                </div>
+              </div>
+
+              {/* Filtros rápidos */}
+              {logs.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { id: "ALL" as const, label: `Todas (${logs.length})` },
+                    {
+                      id: "INBOUND" as const,
+                      label: `Recebidas (${logs.filter((l) => l.direction === "INBOUND").length})`,
+                    },
+                    {
+                      id: "OUTBOUND" as const,
+                      label: `Enviadas (${logs.filter((l) => l.direction === "OUTBOUND").length})`,
+                    },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setWaLogFilter(f.id)}
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                        waLogFilter === f.id
+                          ? "bg-[#D97706]/20 border-[#D97706] text-amber-200"
+                          : "bg-[#27272A] border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredLogs.length === 0 ? (
+                <div className="bg-[#27272A]/60 border border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">
+                  {logs.length === 0
+                    ? "Nenhuma mensagem registrada ainda. Conecte seu WhatsApp em Configurações para iniciar os envios automáticos."
+                    : "Nenhuma mensagem encontrada para este filtro."}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredLogs.map((log) => {
+                    const isInbound = log.direction === "INBOUND";
+                    const isFailed = log.status === "FAILED";
+                    return (
+                      <div
+                        key={log.id}
+                        className={`flex ${isInbound ? "justify-start" : "justify-end"}`}
+                      >
+                        <div
+                          className={`w-full sm:max-w-[85%] rounded-2xl border p-4 space-y-2.5 overflow-hidden ${
+                            isInbound
+                              ? "bg-[#27272A] border-zinc-800 rounded-tl-sm"
+                              : "bg-emerald-950/35 border-emerald-500/25 rounded-tr-sm"
                           }`}
                         >
-                          {log.direction === "INBOUND" ? "Recebida" : "Enviada"}
-                        </span>
-                        <span className="font-medium text-zinc-200">{log.phone}</span>
-                        <span className="text-zinc-500">via {log.provider}</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                                  isInbound
+                                    ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                                    : isFailed
+                                    ? "bg-red-500/15 text-red-300 border border-red-500/30"
+                                    : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                }`}
+                              >
+                                {isInbound
+                                  ? "Recebida"
+                                  : isFailed
+                                  ? "Falha no envio"
+                                  : "Enviada"}
+                              </span>
+                              <span className="font-semibold text-zinc-100 truncate">
+                                {formatWaPhone(log.phone)}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                              {new Date(log.createdAt).toLocaleString("pt-BR", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="text-sm leading-relaxed text-zinc-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere] bg-[#121212]/70 p-3.5 rounded-xl border border-zinc-800/80">
+                            {renderFormattedBody(log.body)}
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-zinc-400">
-                        {new Date(log.createdAt).toLocaleString("pt-BR")}
-                      </span>
-                    </div>
-                    <p className="text-xs text-zinc-300 whitespace-pre-wrap bg-[#121212] p-3 rounded-xl border border-zinc-800">
-                      {log.body}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </main>
     </div>
   );
