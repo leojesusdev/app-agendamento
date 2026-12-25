@@ -1342,6 +1342,23 @@ export default function AdminDashboard() {
             </form>
           )}
 
+          {!needsSetup && authMode === "login" && (
+            <div className="mt-6 border-t border-[var(--md-outline-variant)] pt-5 text-center">
+              <p className="text-xs text-[var(--md-on-surface-variant)]">
+                Ainda não tem conta?
+              </p>
+              <Link
+                href="/cadastro"
+                className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[#D97706]/60 px-4 py-3 text-sm font-semibold text-[#D97706] transition hover:bg-[#D97706] hover:text-white"
+              >
+                Criar conta grátis — testar 14 dias
+              </Link>
+              <p className="mt-2 text-[11px] text-zinc-500">
+                Sem cartão de crédito para começar
+              </p>
+            </div>
+          )}
+
           <div className="mt-5 text-center space-y-2">
             <Link
               href="/"
