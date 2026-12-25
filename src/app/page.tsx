@@ -15,7 +15,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 export const metadata: Metadata = {
   title: "Corte Agendado — Agendamento Online para Barbearias pelo WhatsApp",
   description:
-    "Sua cadeira cheia sem parar de cortar para responder WhatsApp. Agendamento online 24h, confirmação automática e financeiro para barbearias. Teste grátis por 14 dias, sem cartão.",
+    "Receba agendamentos mesmo enquanto você corta. Agendamento online 24h, confirmação automática no WhatsApp e financeiro para barbearias. Teste grátis por 14 dias, sem cartão.",
 };
 
 const dores = [
@@ -36,7 +36,7 @@ const dores = [
 const passos = [
   {
     titulo: "Crie sua conta grátis",
-    desc: "Cadastre sua barbearia e comece o teste de 14 dias, sem cartão de crédito.",
+    desc: "Cadastre sua barbearia e já entre no painel para configurar tudo.",
   },
   {
     titulo: "Monte sua agenda",
@@ -44,7 +44,7 @@ const passos = [
   },
   {
     titulo: "Compartilhe seu link",
-    desc: "Coloque seu endereço exclusivo na bio do Instagram e receba agendamentos enquanto você corta.",
+    desc: "Coloque o link próprio da sua barbearia na bio do Instagram e receba agendamentos enquanto você corta.",
   },
 ];
 
@@ -68,6 +68,21 @@ const perguntas = [
     pergunta: "Funciona para barbearia com um barbeiro só?",
     resposta:
       "Funciona. O plano é único e completo: serve para quem trabalha sozinho e para barbearia com equipe, com barbeiros e agendamentos ilimitados.",
+  },
+  {
+    pergunta: "Como conecto o WhatsApp da minha barbearia?",
+    resposta:
+      "Dentro do painel, você gera um QR code e escaneia com o WhatsApp da barbearia, igual a conectar o WhatsApp Web. Depois disso, confirmações e lembretes saem automaticamente do seu número.",
+  },
+  {
+    pergunta: "Preciso de computador para usar?",
+    resposta:
+      "Não. O painel funciona no navegador do celular ou do computador, sem instalar programa. Você acompanha a agenda de onde estiver.",
+  },
+  {
+    pergunta: "Como falo com o suporte?",
+    resposta:
+      "Durante o teste e na assinatura, o suporte é pelo chat dentro do painel administrativo, sem sair do sistema.",
   },
   {
     pergunta: "E se eu quiser cancelar?",
@@ -124,7 +139,7 @@ export default function LandingPage() {
             </div>
 
             <h1 className="font-serif text-4xl font-bold leading-tight tracking-tight text-[var(--md-on-surface)] sm:text-5xl md:text-6xl">
-              Sua cadeira cheia, sem você parar de cortar para{" "}
+              Receba agendamentos mesmo enquanto você corta, sem parar para{" "}
               <span className="text-[var(--md-primary)]">
                 responder WhatsApp
               </span>
@@ -215,7 +230,7 @@ export default function LandingPage() {
               {
                 icon: Globe,
                 title: "Seu link na bio do Instagram",
-                desc: "Cada barbearia ganha endereço exclusivo e página pronta para o cliente agendar direto do Instagram, sem chamar no direct.",
+                desc: "Cada barbearia ganha link próprio e página pronta para o cliente agendar direto do Instagram, sem chamar no direct.",
               },
               {
                 icon: MessageCircle,
@@ -272,8 +287,8 @@ export default function LandingPage() {
                 <strong className="text-[var(--md-on-surface)]">
                   R$ 1,70 por dia
                 </strong>{" "}
-                para nunca mais perder cliente por demora no WhatsApp. Teste
-                grátis por{" "}
+                para não perder cliente por demora no WhatsApp. Teste grátis
+                por{" "}
                 <strong className="text-[var(--md-on-surface)]">14 dias</strong>
                 , sem cartão. Pague com PIX ou Cartão somente após o teste.
               </p>
@@ -282,9 +297,9 @@ export default function LandingPage() {
             <ul className="mt-6 space-y-3 border-t border-[var(--md-outline-variant)] pt-6 text-sm text-[var(--md-on-surface)]">
               {[
                 "Barbeiros e agendamentos ilimitados",
-                "Endereço exclusivo da sua barbearia para a bio do Instagram",
-                "Conecte o WhatsApp da sua barbearia em minutos, sem trocar de número",
-                "Dashboard completo de faturamento, comissões e lucro",
+                "Link próprio da sua barbearia para a bio do Instagram",
+                "WhatsApp da sua barbearia conectado por QR code, sem trocar de número",
+                "Painel completo de faturamento, comissões e lucro",
                 "Suporte direto pelo chat no painel administrativo",
                 "Sem fidelidade: cancele quando quiser",
               ].map((item) => (
@@ -302,8 +317,7 @@ export default function LandingPage() {
               Começar meus 14 dias grátis
             </Link>
             <p className="mt-3 text-center text-xs text-[var(--md-on-surface-variant)]">
-              Sem cartão de crédito para começar. Você só paga se decidir
-              continuar.
+              Você só paga se decidir continuar depois do teste.
             </p>
           </div>
 
@@ -332,11 +346,12 @@ export default function LandingPage() {
           {/* CTA final */}
           <div className="mx-auto mt-16 max-w-3xl text-center">
             <h2 className="font-serif text-2xl font-bold text-[var(--md-on-surface)] sm:text-3xl">
-              Amanhã, sua agenda pode estar enchendo sozinha
+              Teste por 14 dias. Se não fizer sentido, você não paga nada.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-[var(--md-on-surface-variant)]">
               Crie sua conta, compartilhe seu link e veja os agendamentos
-              chegarem enquanto você trabalha. 14 dias grátis, sem cartão.
+              chegarem enquanto você trabalha. Depois do teste, R$ 49,99/mês,
+              sem fidelidade.
             </p>
             <Link
               href="/cadastro"
