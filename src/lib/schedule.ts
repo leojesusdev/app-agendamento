@@ -54,7 +54,7 @@ export const DEFAULT_OPENING_HOURS: OpeningHoursMap = {
   "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "19:00" },
   "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "19:00" },
   "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "19:00" },
-  "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
+  "6": { label: "Sábado", closed: false, open: "09:00", close: "18:00" },
 };
 
 export function parseOpeningHours(json: string): OpeningHoursMap {
@@ -254,6 +254,7 @@ export interface SlotAvailabilityParams {
     workEnd: string;
     breakStart: string | null;
     breakEnd: string | null;
+    workDaysJson?: string | null;
   };
   existingAppointments: Array<{
     id: string;
@@ -306,6 +307,21 @@ export function getAvailableSlots(params: SlotAvailabilityParams): {
       closedReason: `A barbearia permanece fechada aos(às) ${WEEKDAY_NAMES_PT[dow]}s.`,
       slots: [],
     };
+  }
+
+  if (barber.workDaysJson) {
+    try {
+      const workDays = JSON.parse(barber.workDaysJson) as number[];
+      if (Array.isArray(workDays) && workDays.length > 0 && !workDays.includes(dow)) {
+        return {
+          closed: true,
+          closedReason: `Este profissional não atende aos(às) ${WEEKDAY_NAMES_PT[dow]}s.`,
+          slots: [],
+        };
+      }
+    } catch {
+      // ignora JSON inválido e segue com o horário da loja
+    }
   }
 
   const effectiveStart = Math.max(

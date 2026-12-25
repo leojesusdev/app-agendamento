@@ -57,6 +57,8 @@ model Barber {
   breakStart    String?
   breakEnd      String?
   active        Boolean       @default(true)
+  isExample     Boolean       @default(false)
+  workDaysJson  String        @default("[1,2,3,4,5,6]")
   sortOrder     Int           @default(0)
   appointments  Appointment[]
   blocks        BarberBlock[]
@@ -88,6 +90,7 @@ model Service {
   costCents           Int                  @default(0)
   durationMin         Int                  @default(30)
   active              Boolean              @default(true)
+  isExample           Boolean              @default(false)
   sortOrder           Int                  @default(0)
   appointmentServices AppointmentService[]
   createdAt           DateTime             @default(now())

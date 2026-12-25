@@ -134,8 +134,9 @@ export default function RegisterPage() {
       }),
     [street, number, complement, neighborhood, city, stateUf, cep]
   );
-  const rootDomain =
-    process.env.NEXT_PUBLIC_ROOT_DOMAIN || "seudominio.com.br";
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
+  const previewHost =
+    typeof window !== "undefined" ? window.location.host : "";
 
   function clearFieldError(field: keyof RegisterFieldErrors) {
     if (fieldErrors[field]) {
@@ -204,22 +205,25 @@ export default function RegisterPage() {
 
     const nextAddrErrors: AddressFieldErrors = {};
     const cepDigits = cep.replace(/\D/g, "");
-    if (cepDigits.length !== 8) {
+    const addressStarted = Boolean(
+      cepDigits || street.trim() || number.trim() || neighborhood.trim() || city.trim() || stateUf.trim()
+    );
+    if (addressStarted && cepDigits.length !== 8) {
       nextAddrErrors.cep = "Informe um CEP válido com 8 dígitos.";
     }
-    if (street.trim().length < 2) {
+    if (addressStarted && street.trim().length < 2) {
       nextAddrErrors.street = "Informe o nome da rua / logradouro.";
     }
-    if (!number.trim()) {
+    if (addressStarted && !number.trim()) {
       nextAddrErrors.number = "Informe o número (ou S/N).";
     }
-    if (neighborhood.trim().length < 2) {
+    if (addressStarted && neighborhood.trim().length < 2) {
       nextAddrErrors.neighborhood = "Informe o bairro.";
     }
-    if (city.trim().length < 2) {
+    if (addressStarted && city.trim().length < 2) {
       nextAddrErrors.city = "Informe a cidade.";
     }
-    if (!BRAZIL_STATES.includes(stateUf.trim().toUpperCase())) {
+    if (addressStarted && !BRAZIL_STATES.includes(stateUf.trim().toUpperCase())) {
       nextAddrErrors.stateUf = "Selecione o estado (UF).";
     }
 
@@ -350,11 +354,12 @@ export default function RegisterPage() {
                 <div className="mt-2 flex items-start gap-2 rounded-lg bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400">
                   <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                   <span className="break-all">
-                    Subdomínio:{" "}
+                    Seu link de agendamento:{" "}
                     <strong className="text-amber-300">
-                      {slug}.{rootDomain}
-                    </strong>{" "}
-                    <span className="text-zinc-500">(ou /b/{slug})</span>
+                      {rootDomain
+                        ? `${slug}.${rootDomain}`
+                        : `${previewHost}/b/${slug}`}
+                    </strong>
                   </span>
                 </div>
               )}
@@ -575,20 +580,22 @@ export default function RegisterPage() {
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-amber-400 shrink-0" />
                 <p className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-                  Endereço da Barbearia
+                  Endereço da Barbearia (opcional)
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  Pode preencher depois, nas Configurações do painel.
                 </p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    CEP *
+                    CEP
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       inputMode="numeric"
-                      required
                       maxLength={9}
                       value={cep}
                       onChange={(e) => {
@@ -618,11 +625,10 @@ export default function RegisterPage() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    Rua / Logradouro *
+                    Rua / Logradouro
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={100}
                     value={street}
                     onChange={(e) => {
@@ -650,11 +656,10 @@ export default function RegisterPage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    Número *
+                    Número
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={15}
                     value={number}
                     onChange={(e) => {
@@ -695,11 +700,10 @@ export default function RegisterPage() {
               <div className="grid gap-3 sm:grid-cols-6">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    Bairro *
+                    Bairro
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={60}
                     value={neighborhood}
                     onChange={(e) => {
@@ -723,11 +727,10 @@ export default function RegisterPage() {
 
                 <div className="sm:col-span-3">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    Cidade *
+                    Cidade
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={60}
                     value={city}
                     onChange={(e) => {
@@ -749,10 +752,9 @@ export default function RegisterPage() {
 
                 <div className="sm:col-span-1">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    UF *
+                    UF
                   </label>
                   <select
-                    required
                     value={stateUf}
                     onChange={(e) => {
                       setStateUf(e.target.value);

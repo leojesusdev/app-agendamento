@@ -31,7 +31,13 @@ export async function POST(req: NextRequest) {
   const description = String(body.description || "").trim();
   const rawPrice = Number(body.priceCents);
   const rawCost = body.costCents === undefined ? 0 : Number(body.costCents);
-  const durationMin = Math.max(15, Math.round(Number(body.durationMin) || 30));
+  const durationMin = Math.round(Number(body.durationMin) || 30);
+  if (durationMin < 5 || durationMin > 240 || durationMin % 5 !== 0) {
+    return NextResponse.json(
+      { error: "A duração deve ser entre 5 e 240 minutos, em múltiplos de 5 (ex: 15, 30, 45)." },
+      { status: 400 }
+    );
+  }
 
   if (name.length < 2) {
     return NextResponse.json(

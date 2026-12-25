@@ -79,8 +79,16 @@ export async function PATCH(
     data.costCents = Math.round(rawCost);
   }
 
-  if (body.durationMin !== undefined)
-    data.durationMin = Math.max(15, Math.round(Number(body.durationMin) || 30));
+  if (body.durationMin !== undefined) {
+    const durationMin = Math.round(Number(body.durationMin) || 30);
+    if (durationMin < 5 || durationMin > 240 || durationMin % 5 !== 0) {
+      return NextResponse.json(
+        { error: "A duração deve ser entre 5 e 240 minutos, em múltiplos de 5 (ex: 15, 30, 45)." },
+        { status: 400 }
+      );
+    }
+    data.durationMin = durationMin;
+  }
   if (body.active !== undefined) data.active = Boolean(body.active);
 
   const service = await prisma.service.update({

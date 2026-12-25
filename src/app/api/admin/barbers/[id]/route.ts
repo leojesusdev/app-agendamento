@@ -90,6 +90,18 @@ export async function PATCH(
       data.commissionPct = Math.round(nextCommission);
   }
 
+  if (body.workDays !== undefined) {
+    const workDays = Array.isArray(body.workDays)
+      ? body.workDays.map(Number).filter((d: number) => d >= 0 && d <= 6)
+      : [];
+    if (workDays.length === 0) {
+      return NextResponse.json(
+        { error: "Selecione pelo menos um dia de trabalho do profissional." },
+        { status: 400 }
+      );
+    }
+    data.workDaysJson = JSON.stringify(workDays);
+  }
   if (body.active !== undefined) data.active = Boolean(body.active);
 
   const barber = await prisma.barber.update({

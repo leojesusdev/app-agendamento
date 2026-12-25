@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const totalDurationMin = Math.max(30, Number(durationMinParam) || 30);
+    const totalDurationMin = Math.max(5, Number(durationMinParam) || 30);
 
     const [barber, existingAppointments, blocks] = await Promise.all([
       prisma.barber.findUnique({

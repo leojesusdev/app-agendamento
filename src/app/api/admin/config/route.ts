@@ -31,8 +31,13 @@ function sanitizeConfigForTenant<
   void _i;
   void _mt;
   void _mp;
+  const whatsappConnected = Boolean(
+    (config.whatsappInstance && config.whatsappApiUrl) ||
+      (config.whatsappMetaToken && config.whatsappMetaPhoneId)
+  );
   return {
     ...safe,
+    whatsappConnected,
     openingHours: parseOpeningHours(config.openingHoursJson),
     closedDates: parseClosedDates(config.closedDatesJson),
     publicUrl: getBarbershopPublicUrl(config.slug, reqUrl),

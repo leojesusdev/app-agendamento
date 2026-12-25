@@ -40,6 +40,15 @@ export async function POST(req: NextRequest) {
   const workEnd = String(body.workEnd || "19:00").trim();
   const breakStart = body.breakStart ? String(body.breakStart).trim() : null;
   const breakEnd = body.breakEnd ? String(body.breakEnd).trim() : null;
+  const workDays = Array.isArray(body.workDays)
+    ? body.workDays.map(Number).filter((d: number) => d >= 0 && d <= 6)
+    : [1, 2, 3, 4, 5, 6];
+  if (workDays.length === 0) {
+    return NextResponse.json(
+      { error: "Selecione pelo menos um dia de trabalho do profissional." },
+      { status: 400 }
+    );
+  }
 
   if (name.length < 2) {
     return NextResponse.json(
@@ -74,6 +83,7 @@ export async function POST(req: NextRequest) {
       workEnd,
       breakStart,
       breakEnd,
+      workDaysJson: JSON.stringify(workDays),
       active: true,
       sortOrder: count + 1,
     },

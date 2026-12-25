@@ -281,7 +281,7 @@ export async function POST(req: NextRequest) {
       throw txErr;
     }
 
-    await sendAppointmentConfirmation({
+    const confirmation = await sendAppointmentConfirmation({
       barbershopId: barbershop.id,
       barbershopSlug: barbershop.slug,
       customerName: appointment.customerName,
@@ -303,6 +303,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         appointment,
+        whatsappConfirmationSent: confirmation?.status === "DELIVERED",
         manageUrl: `/agendamento/${appointment.manageToken}`,
       },
       { status: 201 }

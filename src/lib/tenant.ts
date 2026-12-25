@@ -29,7 +29,7 @@ export const DEFAULT_OPENING_HOURS = {
   "3": { label: "Quarta-feira", closed: false, open: "09:00", close: "19:00" },
   "4": { label: "Quinta-feira", closed: false, open: "09:00", close: "19:00" },
   "5": { label: "Sexta-feira", closed: false, open: "09:00", close: "19:00" },
-  "6": { label: "Sábado", closed: false, open: "08:00", close: "18:00" },
+  "6": { label: "Sábado", closed: false, open: "09:00", close: "18:00" },
 };
 
 export function slugifyBarbershopName(name: string): string {

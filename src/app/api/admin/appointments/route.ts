@@ -14,11 +14,13 @@ export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date") || undefined;
   const barberId = req.nextUrl.searchParams.get("barberId") || undefined;
   const status = req.nextUrl.searchParams.get("status") || undefined;
+  const from = req.nextUrl.searchParams.get("from") || undefined;
 
   const where: Record<string, unknown> = {
     barbershopId: session.barbershopId,
   };
   if (date) where.date = date;
+  else if (from) where.date = { gte: from };
   if (barberId && barberId !== "all") where.barberId = barberId;
   if (status && status !== "all") where.status = status;
 

@@ -31,6 +31,10 @@ import {
   EyeOff,
   Pause,
   Play,
+  Share2,
+  Copy,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import BusinessDashboard from "@/components/BusinessDashboard";
 import SubscriptionTab, { SubscriptionInfo } from "@/components/SubscriptionTab";
@@ -61,6 +65,8 @@ interface Barber {
   breakStart: string | null;
   breakEnd: string | null;
   active: boolean;
+  isExample?: boolean;
+  workDaysJson?: string;
 }
 
 interface Service {
@@ -71,6 +77,7 @@ interface Service {
   costCents: number;
   durationMin: number;
   active: boolean;
+  isExample?: boolean;
 }
 
 interface Appointment {
@@ -121,6 +128,7 @@ interface ConfigData {
   whatsappMetaToken?: string | null;
   whatsappMetaPhoneId?: string | null;
   openingHours: Record<string, OpeningDay>;
+  whatsappConnected?: boolean;
   closedDates?: Array<{ date: string; reason?: string }>;
 }
 
@@ -150,6 +158,26 @@ function getTodayStr() {
   const dt = new Date();
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
+
+function formatPhoneBR(raw: string) {
+  const digits = (raw || "").replace(/\D/g, "");
+  const local = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
+  if (local.length === 11) return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
+  if (local.length === 10) return `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}`;
+  return raw;
+}
+
+function parseWorkDays(json?: string): number[] {
+  try {
+    const parsed = JSON.parse(json || "[1,2,3,4,5,6]");
+    return Array.isArray(parsed) && parsed.length ? parsed.map(Number) : [1, 2, 3, 4, 5, 6];
+  } catch {
+    return [1, 2, 3, 4, 5, 6];
+  }
+}
+
+const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const DURATION_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120];
 
 function getInitials(name: string) {
   return name
@@ -225,7 +253,10 @@ export default function AdminDashboard() {
   const [logs, setLogs] = useState<WhatsAppLog[]>([]);
 
   // Agenda filters
-  const [filterDate, setFilterDate] = useState<string>("");
+  const [filterDate, setFilterDate] = useState<string>(getTodayStr());
+  const [upcoming, setUpcoming] = useState<Appointment[]>([]);
+  const [checklistDismissed, setChecklistDismissed] = useState(false);
+  const [linkShared, setLinkShared] = useState(false);
   const [filterBarberId, setFilterBarberId] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [waLogFilter, setWaLogFilter] = useState<"ALL" | "INBOUND" | "OUTBOUND">("ALL");
@@ -273,6 +304,7 @@ export default function AdminDashboard() {
     workEnd: "19:00",
     breakStart: "",
     breakEnd: "",
+    workDays: [1, 2, 3, 4, 5, 6] as number[],
   });
 
   // New Barber form
@@ -286,6 +318,7 @@ export default function AdminDashboard() {
     workEnd: "19:00",
     breakStart: "12:00",
     breakEnd: "13:00",
+    workDays: [1, 2, 3, 4, 5, 6] as number[],
   });
 
   // New Block form
@@ -355,6 +388,10 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     checkAuth();
+    try {
+      setChecklistDismissed(localStorage.getItem("checklist-dismissed") === "1");
+      setLinkShared(localStorage.getItem("link-shared") === "1");
+    } catch {}
   }, []);
 
   async function loadAllData() {
@@ -386,6 +423,13 @@ export default function AdminDashboard() {
     ]);
 
     if (apptRes.ok) setAppointments((await apptRes.json()).appointments || []);
+    const upcomingRes = await fetch(
+      `/api/admin/appointments?from=${getTodayStr()}&status=CONFIRMED`
+    );
+    if (upcomingRes.ok) {
+      const list = (await upcomingRes.json()).appointments || [];
+      setUpcoming(list.slice(0, 5));
+    }
     if (svcRes.ok) setServices((await svcRes.json()).services || []);
     if (barbRes.ok) {
       const bList = (await barbRes.json()).barbers || [];
@@ -710,6 +754,7 @@ export default function AdminDashboard() {
       workEnd: b.workEnd,
       breakStart: b.breakStart || "",
       breakEnd: b.breakEnd || "",
+      workDays: parseWorkDays(b.workDaysJson),
     });
   }
 
@@ -744,6 +789,7 @@ export default function AdminDashboard() {
         workEnd: editBarberForm.workEnd,
         breakStart: editBarberForm.breakStart || null,
         breakEnd: editBarberForm.breakEnd || null,
+        workDays: editBarberForm.workDays,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -795,6 +841,7 @@ export default function AdminDashboard() {
         workEnd: "19:00",
         breakStart: "12:00",
         breakEnd: "13:00",
+        workDays: [1, 2, 3, 4, 5, 6],
       });
       showToast("Barbeiro cadastrado!");
       loadAllData();
@@ -1437,10 +1484,11 @@ export default function AdminDashboard() {
               type="button"
               onClick={handleLogout}
               aria-label="Sair do painel"
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[var(--md-surface-container)] hover:bg-red-950/60 text-[var(--md-on-surface)] hover:text-red-400 border border-[var(--md-outline-variant)] flex items-center justify-center transition"
+              className="min-h-[44px] min-w-[44px] px-2 gap-1.5 rounded-lg bg-[var(--md-surface-container)] hover:bg-red-950/60 text-[var(--md-on-surface)] hover:text-red-400 border border-[var(--md-outline-variant)] flex items-center justify-center transition"
               title="Sair"
             >
               <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline text-xs font-semibold">Sair</span>
             </button>
           </div>
         </div>
@@ -1604,6 +1652,193 @@ export default function AdminDashboard() {
         {tab === "support" && <SupportTab />}
 
         {/* DASHBOARD TAB */}
+        {!subscription?.isBlocked && tab === "dashboard" && config && (() => {
+          const publicUrl =
+            config.publicUrl ||
+            (typeof window !== "undefined" && config.slug
+              ? `${window.location.origin}/b/${config.slug}`
+              : "");
+          const activeServices = services.filter((x) => x.active).length;
+          const activeBarbers = barbers.filter((x) => x.active).length;
+          const examplePending =
+            services.some((x) => x.isExample && !x.active) ||
+            barbers.some((x) => x.isExample && !x.active);
+          const steps = [
+            {
+              done: activeServices > 0,
+              label: examplePending
+                ? "Revisar os serviços de exemplo e publicar os seus"
+                : "Cadastrar e publicar seus serviços",
+              action: () => setTab("services"),
+              cta: "Serviços",
+            },
+            {
+              done: activeBarbers > 0,
+              label: "Cadastrar e publicar seus barbeiros",
+              action: () => setTab("barbers"),
+              cta: "Barbeiros",
+            },
+            {
+              done: Boolean(config.address?.trim()),
+              label: "Conferir endereço e horários de funcionamento",
+              action: () => setTab("config"),
+              cta: "Configurações",
+            },
+            {
+              done: Boolean(config.whatsappConnected),
+              label: "Conectar o WhatsApp para confirmações automáticas",
+              action: () => setTab("whatsapp"),
+              cta: "WhatsApp",
+            },
+            {
+              done: linkShared,
+              label: "Compartilhar seu link de agendamento",
+              action: () => {
+                document
+                  .getElementById("share-link-card")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              },
+              cta: "Compartilhar",
+            },
+          ];
+          const doneCount = steps.filter((x) => x.done).length;
+          const showChecklist = !checklistDismissed && doneCount < steps.length;
+          const markShared = () => {
+            setLinkShared(true);
+            try {
+              localStorage.setItem("link-shared", "1");
+            } catch {}
+          };
+          return (
+            <div className="space-y-4 mb-6">
+              {!config.whatsappConnected && (
+                <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 px-4 py-3 text-sm text-amber-100 flex flex-wrap items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="flex-1">
+                    WhatsApp desconectado: clientes não recebem confirmação
+                    automática até você conectar.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTab("whatsapp")}
+                    className="px-3 py-1.5 rounded-lg bg-[#D97706] text-white text-xs font-semibold"
+                  >
+                    Conectar agora
+                  </button>
+                </div>
+              )}
+              {showChecklist && (
+                <div className="rounded-2xl border border-zinc-800 bg-[#27272A] p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif text-lg font-bold">
+                        Primeiros passos
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {doneCount} de {steps.length} concluídos. Serviços e
+                        barbeiros de exemplo ficam fora da página pública até
+                        você publicar.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChecklistDismissed(true);
+                        try {
+                          localStorage.setItem("checklist-dismissed", "1");
+                        } catch {}
+                      }}
+                      className="text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
+                    >
+                      Ocultar
+                    </button>
+                  </div>
+                  <div className="mt-3 h-2 rounded-full bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-[#D97706] transition-all"
+                      style={{ width: `${(doneCount / steps.length) * 100}%` }}
+                    />
+                  </div>
+                  <ul className="mt-4 space-y-2">
+                    {steps.map((step) => (
+                      <li
+                        key={step.label}
+                        className="flex items-center gap-3 rounded-xl bg-[#121212] border border-zinc-800 px-3 py-2.5"
+                      >
+                        {step.done ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                        ) : (
+                          <span className="w-5 h-5 rounded-full border border-zinc-600 shrink-0" />
+                        )}
+                        <span
+                          className={`flex-1 text-sm ${step.done ? "text-zinc-500 line-through" : "text-zinc-100"}`}
+                        >
+                          {step.label}
+                        </span>
+                        {!step.done && (
+                          <button
+                            type="button"
+                            onClick={step.action}
+                            className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold shrink-0"
+                          >
+                            {step.cta}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div
+                id="share-link-card"
+                className="rounded-2xl border border-zinc-800 bg-[#27272A] p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:items-center"
+              >
+                {publicUrl && (
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=112x112&data=${encodeURIComponent(publicUrl)}`}
+                    alt="QR code do link de agendamento"
+                    className="w-24 h-24 rounded-xl bg-white p-1 shrink-0"
+                  />
+                )}
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-serif text-lg font-bold">
+                    Seu link de agendamento
+                  </h2>
+                  <p className="text-sm text-[#D97706] break-all mt-1">
+                    {publicUrl}
+                  </p>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Divulgue no Instagram, no WhatsApp e na barbearia com o QR
+                    code ao lado.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(publicUrl);
+                        markShared();
+                        showToast("Link da barbearia copiado!");
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Copiar link
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(`Agende seu horário online: ${publicUrl}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={markShared}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                    >
+                      <Share2 className="w-3.5 h-3.5" /> Compartilhar no WhatsApp
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {!subscription?.isBlocked && tab === "dashboard" && <BusinessDashboard />}
 
         {/* AGENDA TAB */}
@@ -1633,12 +1868,47 @@ export default function AdminDashboard() {
             <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4 flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-[11px] text-zinc-400 mb-1">Data</label>
-                <input
-                  type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs text-[#F4F4F5]"
-                />
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Dia anterior"
+                    onClick={() => {
+                      const base = filterDate || getTodayStr();
+                      const dt = new Date(`${base}T12:00:00`);
+                      dt.setDate(dt.getDate() - 1);
+                      setFilterDate(dt.toISOString().slice(0, 10));
+                    }}
+                    className="min-h-[36px] min-w-[36px] rounded-xl bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-xs text-[#F4F4F5]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Próximo dia"
+                    onClick={() => {
+                      const base = filterDate || getTodayStr();
+                      const dt = new Date(`${base}T12:00:00`);
+                      dt.setDate(dt.getDate() + 1);
+                      setFilterDate(dt.toISOString().slice(0, 10));
+                    }}
+                    className="min-h-[36px] min-w-[36px] rounded-xl bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterDate(getTodayStr())}
+                    className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200"
+                  >
+                    Hoje
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-[11px] text-zinc-400 mb-1">Profissional</label>
@@ -1686,6 +1956,29 @@ export default function AdminDashboard() {
                 Atualizar
               </button>
             </div>
+
+            {upcoming.length > 0 && (
+              <div className="bg-[#27272A] border border-zinc-800 rounded-2xl p-4">
+                <h3 className="text-sm font-bold mb-2">Próximos agendamentos</h3>
+                <ul className="space-y-1.5 text-sm">
+                  {upcoming.map((appt) => (
+                    <li key={appt.id} className="flex flex-wrap gap-x-2 text-zinc-300">
+                      <button
+                        type="button"
+                        onClick={() => setFilterDate(appt.date)}
+                        className="text-[#D97706] font-semibold hover:underline"
+                      >
+                        {formatDateBR(appt.date)} às {appt.startTime}
+                      </button>
+                      <span>
+                        {appt.customerName} com {appt.barber.name} (
+                        {appt.services.map((x) => x.serviceName).join(", ")})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Quick Barber Selector Pills */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -1842,7 +2135,7 @@ export default function AdminDashboard() {
                                     <p className="font-semibold text-sm text-[#F4F4F5]">
                                       {appt.customerName}{" "}
                                       <span className="text-xs font-normal text-zinc-400">
-                                        ({appt.customerPhone})
+                                        ({formatPhoneBR(appt.customerPhone)})
                                       </span>
                                     </p>
                                     <p className="text-xs text-zinc-300">
@@ -1958,7 +2251,7 @@ export default function AdminDashboard() {
                                 <p className="text-sm font-medium text-zinc-200">
                                   {appt.customerName}{" "}
                                   <span className="text-xs font-normal text-zinc-500">
-                                    ({appt.customerPhone})
+                                    ({formatPhoneBR(appt.customerPhone)})
                                   </span>
                                 </p>
                                 <p className="text-xs text-zinc-400">
@@ -2007,7 +2300,7 @@ export default function AdminDashboard() {
                                 <p className="text-sm font-medium text-zinc-400">
                                   {appt.customerName}{" "}
                                   <span className="text-xs font-normal text-zinc-500">
-                                    ({appt.customerPhone})
+                                    ({formatPhoneBR(appt.customerPhone)})
                                   </span>
                                 </p>
                                 <p className="text-xs text-zinc-500">
@@ -2032,7 +2325,26 @@ export default function AdminDashboard() {
         {tab === "services" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-3">
-              <h2 className="font-serif text-xl font-bold">Catálogo de Serviços</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-serif text-xl font-bold">Catálogo de Serviços</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById("new-service-form")
+                      ?.scrollIntoView({ behavior: "smooth" })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Novo serviço
+                </button>
+              </div>
+              {services.some((x) => x.isExample && !x.active) && (
+                <p className="text-xs text-amber-200 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2">
+                  Serviços marcados como exemplo não aparecem na página pública.
+                  Edite e ative os que quiser publicar, ou exclua e cadastre os seus.
+                </p>
+              )}
               {services.map((svc) => {
                 const isEditing = editingSvcId === svc.id;
                 if (isEditing) {
@@ -2104,11 +2416,8 @@ export default function AdminDashboard() {
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] text-zinc-400">Duração (min)</label>
-                          <input
-                            type="number"
-                            min={30}
-                            step={30}
+                          <label className="text-[11px] text-zinc-400">Duração (minutos)</label>
+                          <select
                             value={editSvcForm.durationMin}
                             onChange={(e) =>
                               setEditSvcForm({
@@ -2117,7 +2426,13 @@ export default function AdminDashboard() {
                               })
                             }
                             className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                          />
+                          >
+                            {DURATION_OPTIONS.map((min) => (
+                              <option key={min} value={min}>
+                                {min} min
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -2153,7 +2468,14 @@ export default function AdminDashboard() {
                     <div className="space-y-3">
                       <div className="min-w-0">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <h3 className="font-semibold text-sm sm:text-base">{svc.name}</h3>
+                          <h3 className="font-semibold text-sm sm:text-base">
+                            {svc.name}
+                            {svc.isExample && (
+                              <span className="ml-2 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-[10px] font-bold text-amber-300 align-middle">
+                                Exemplo
+                              </span>
+                            )}
+                          </h3>
                           <span
                             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${
                               svc.active
@@ -2254,6 +2576,7 @@ export default function AdminDashboard() {
             </div>
 
             <form
+              id="new-service-form"
               onSubmit={handleAddService}
               className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 h-fit"
             >
@@ -2292,7 +2615,7 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-zinc-400">Custo (R$)</label>
+                  <label className="text-[11px] text-zinc-400" title="Custo de insumos por atendimento (opcional, para calcular lucro)">Custo insumos (R$, opcional)</label>
                   <input
                     type="text"
                     value={newSvc.costReais}
@@ -2303,17 +2626,20 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-zinc-400">Duração</label>
-                  <input
-                    type="number"
-                    min={30}
-                    step={30}
+                  <label className="text-[11px] text-zinc-400">Duração (minutos)</label>
+                  <select
                     value={newSvc.durationMin}
                     onChange={(e) =>
                       setNewSvc({ ...newSvc, durationMin: e.target.value })
                     }
                     className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
-                  />
+                  >
+                    {DURATION_OPTIONS.map((min) => (
+                      <option key={min} value={min}>
+                        {min} min
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <button
@@ -2331,7 +2657,26 @@ export default function AdminDashboard() {
           <div className="space-y-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-3">
-                <h2 className="font-serif text-xl font-bold">Equipe de Barbeiros</h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-serif text-xl font-bold">Equipe de Barbeiros</h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document
+                        .getElementById("new-barber-form")
+                        ?.scrollIntoView({ behavior: "smooth" })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Novo barbeiro
+                  </button>
+                </div>
+                {barbers.some((x) => x.isExample && !x.active) && (
+                  <p className="text-xs text-amber-200 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2">
+                    Barbeiro de exemplo não aparece na página pública. Ative se
+                    for atender, ou exclua e cadastre sua equipe.
+                  </p>
+                )}
                 {barbers.map((b) => {
                   const isEditing = editingBarberId === b.id;
                   if (isEditing) {
@@ -2450,7 +2795,7 @@ export default function AdminDashboard() {
                             />
                           </div>
                           <div>
-                            <label className="text-[11px] text-zinc-400">Comissão (%)</label>
+                            <label className="text-[11px] text-zinc-400" title="Percentual do serviço pago ao profissional (opcional)">Comissão (% opcional)</label>
                             <input
                               type="number"
                               min={0}
@@ -2480,6 +2825,32 @@ export default function AdminDashboard() {
                             }
                             className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
                           />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] text-zinc-400">Dias de trabalho</label>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {WEEKDAY_LABELS.map((label, dow) => {
+                              const active = editBarberForm.workDays.includes(dow);
+                              return (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  onClick={() =>
+                                    setEditBarberForm({
+                                      ...editBarberForm,
+                                      workDays: active
+                                        ? editBarberForm.workDays.filter((d) => d !== dow)
+                                        : [...editBarberForm.workDays, dow].sort(),
+                                    })
+                                  }
+                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${active ? "bg-[#D97706] border-[#D97706] text-white" : "bg-[#121212] border-zinc-700 text-zinc-400"}`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -2590,7 +2961,14 @@ export default function AdminDashboard() {
                           )}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <h3 className="font-semibold text-base">{b.name}</h3>
+                              <h3 className="font-semibold text-base">
+                                {b.name}
+                                {b.isExample && (
+                                  <span className="ml-2 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-[10px] font-bold text-amber-300 align-middle">
+                                    Exemplo
+                                  </span>
+                                )}
+                              </h3>
                               <span
                                 className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${
                                   b.active
@@ -2876,6 +3254,7 @@ export default function AdminDashboard() {
               </div>
 
               <form
+                id="new-barber-form"
                 onSubmit={handleAddBarber}
                 className="bg-[#27272A] border border-zinc-800 rounded-2xl p-5 space-y-3 h-fit"
               >
@@ -2933,7 +3312,7 @@ export default function AdminDashboard() {
                   className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
                 />
                 <div>
-                  <label className="text-[11px] text-zinc-400">Comissão (%)</label>
+                  <label className="text-[11px] text-zinc-400" title="Percentual do serviço pago ao profissional (opcional)">Comissão (% opcional)</label>
                   <input
                     type="number"
                     min={0}
@@ -2954,6 +3333,31 @@ export default function AdminDashboard() {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
                 />
+                <div>
+                  <label className="text-[11px] text-zinc-400">Dias de trabalho</label>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {WEEKDAY_LABELS.map((label, dow) => {
+                      const active = newBarber.workDays.includes(dow);
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() =>
+                            setNewBarber({
+                              ...newBarber,
+                              workDays: active
+                                ? newBarber.workDays.filter((d) => d !== dow)
+                                : [...newBarber.workDays, dow].sort(),
+                            })
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${active ? "bg-[#D97706] border-[#D97706] text-white" : "bg-[#121212] border-zinc-700 text-zinc-400"}`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[11px] text-zinc-400">Início Turno</label>
@@ -3269,6 +3673,77 @@ export default function AdminDashboard() {
                 }
                 className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-700 text-sm"
               />
+            </div>
+
+            {/* Horários de funcionamento */}
+            <div className="border-t border-zinc-800 pt-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  Horários de funcionamento
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Dias e horários em que a barbearia abre. Isso aparece na
+                  página pública e limita os horários oferecidos ao cliente.
+                  Clique em Salvar Configurações para aplicar.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+                  const day = config.openingHours?.[String(dow)] || {
+                    label: WEEKDAY_LABELS[dow],
+                    closed: dow === 0,
+                    open: "09:00",
+                    close: "19:00",
+                  };
+                  const update = (patch: Partial<typeof day>) =>
+                    setConfig({
+                      ...config,
+                      openingHours: {
+                        ...config.openingHours,
+                        [String(dow)]: { ...day, ...patch },
+                      },
+                    });
+                  return (
+                    <div
+                      key={dow}
+                      className="flex flex-wrap items-center gap-2 rounded-xl bg-[#121212] border border-zinc-800 px-3 py-2"
+                    >
+                      <span className="w-24 text-sm font-semibold">
+                        {day.label || WEEKDAY_LABELS[dow]}
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={!day.closed}
+                          onChange={(e) => update({ closed: !e.target.checked })}
+                          className="h-4 w-4 accent-[#D97706]"
+                        />
+                        Aberto
+                      </label>
+                      <input
+                        type="time"
+                        aria-label={`Abertura ${day.label}`}
+                        disabled={day.closed}
+                        value={day.open}
+                        onChange={(e) => update({ open: e.target.value })}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#1C1C1F] border border-zinc-700 text-xs disabled:opacity-40"
+                      />
+                      <span className="text-zinc-500 text-xs">às</span>
+                      <input
+                        type="time"
+                        aria-label={`Fechamento ${day.label}`}
+                        disabled={day.closed}
+                        value={day.close}
+                        onChange={(e) => update({ close: e.target.value })}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#1C1C1F] border border-zinc-700 text-xs disabled:opacity-40"
+                      />
+                      {day.closed && (
+                        <span className="text-xs text-zinc-500">Fechado</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Feriados e Datas Fechadas */}

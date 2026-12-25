@@ -13,7 +13,6 @@ import {
   Calendar,
   User,
   MessageCircle,
-  ShieldCheck,
   Sparkles,
   Flame,
   AlertCircle,
@@ -263,6 +262,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
   const [created, setCreated] = useState<{
     appointment: CreatedAppointment;
     manageUrl: string;
+    whatsappConfirmationSent?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -435,7 +435,9 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                 Horário Confirmado!
               </h1>
               <p className="text-sm text-zinc-300 mt-1">
-                Enviamos todos os detalhes do agendamento para o seu WhatsApp.
+                {created.whatsappConfirmationSent
+                  ? "Enviamos todos os detalhes do agendamento para o seu WhatsApp."
+                  : "Guarde o resumo abaixo e o link de gerenciamento. A barbearia ainda não confirmou o envio pelo WhatsApp."}
               </p>
             </div>
 
@@ -524,6 +526,30 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
     );
   }
 
+  if (!loading && config && (services.length === 0 || barbers.length === 0)) {
+    return (
+      <div className="min-h-screen bg-[#121212] text-[#F4F4F5] px-4 py-10">
+        <div className="max-w-lg mx-auto bg-[#27272A] border border-zinc-800 rounded-2xl p-6 text-center">
+          <h1 className="font-serif text-2xl font-bold">{config.name}</h1>
+          <p className="text-sm text-zinc-300 mt-3">
+            O agendamento online desta barbearia está em configuração e abre em
+            breve. Fale com a barbearia pelo WhatsApp para marcar seu horário.
+          </p>
+          {config.whatsappNumber && (
+            <a
+              href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white"
+            >
+              Falar com a barbearia no WhatsApp
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const stepsMeta = [
     { num: 1 as const, label: "Serviço" },
     { num: 2 as const, label: "Barbeiro" },
@@ -551,14 +577,6 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
         <div className="relative max-w-2xl mx-auto px-4 pt-4 pb-6">
           <div className="flex items-center justify-end gap-2 mb-5">
             <ThemeToggle className="!bg-[#1E1B18]/85 !border-[#4E4740] !text-[#F5F2ED]" />
-            <Link
-              href="/admin"
-              title="Painel Administrativo"
-              className="min-h-[44px] px-3 rounded-lg bg-[#1E1B18]/85 hover:bg-[#302B26] text-xs font-semibold text-[#F5F2ED] border border-[#4E4740] backdrop-blur flex items-center gap-1.5 transition"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
-              <span>Painel</span>
-            </Link>
           </div>
 
           <div className="flex items-center gap-4">
@@ -783,7 +801,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
             <div className="mb-1">
               <h2 className="font-serif text-xl font-bold">Escolha o profissional</h2>
               <p className="text-xs text-zinc-400">
-                Nossa equipe de especialistas{config?.name ? ` da ${config.name}` : ""}.
+                Nossa equipe de especialistas{" "}{config?.name ? ` da ${config.name}` : ""}.
               </p>
             </div>
 
@@ -828,16 +846,6 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
                       <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
                         {barber.bio}
                       </p>
-                      <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-zinc-300">
-                        <span className="px-2 py-0.5 rounded-md bg-[#121212] border border-zinc-800">
-                          Turno: {barber.workStart}–{barber.workEnd}
-                        </span>
-                        {barber.breakStart && barber.breakEnd && (
-                          <span className="px-2 py-0.5 rounded-md bg-[#121212] border border-zinc-800 text-zinc-400">
-                            Pausa: {barber.breakStart}–{barber.breakEnd}
-                          </span>
-                        )}
-                      </div>
                     </div>
                   </button>
                 );
@@ -854,10 +862,7 @@ export default function BookingClient({ slug }: { slug?: string } = {}) {
               <p className="text-xs text-zinc-400">
                 Profissional: <strong className="text-zinc-200">{selectedBarber?.name}</strong> •
                 Duração total:{" "}
-                <strong className="text-[#D97706]">
-                  {totalDurationMin} min ({totalDurationMin / 30}{" "}
-                  {totalDurationMin === 30 ? "bloco" : "blocos"} de 30 min)
-                </strong>
+                <strong className="text-[#D97706]">{totalDurationMin} min</strong>
               </p>
             </div>
 

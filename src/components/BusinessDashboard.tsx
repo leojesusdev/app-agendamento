@@ -280,7 +280,9 @@ export default function BusinessDashboard() {
         </div>
 
         <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300">
-          <strong>Receita realizada:</strong> apenas serviços concluídos na data/hora devida
+          <strong>Como ler:</strong> receita realizada e rankings contam só
+          atendimentos concluídos no período; receita prevista conta os
+          confirmados que ainda vão acontecer.
           {data.period.pendingConfirmedCount > 0 && (
             <span className="text-zinc-300">
               {" "}
