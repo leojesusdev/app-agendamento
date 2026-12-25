@@ -375,8 +375,16 @@ export default function LandingPage() {
       <footer className="border-t border-[var(--md-outline-variant)] bg-[var(--md-surface)] py-6 text-sm text-[var(--md-on-surface-variant)]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} Corte Agendado — Plataforma para
-            Barbearias
+            © {new Date().getFullYear()} Corte Agendado — Léo Jesus Dev (
+            <a
+              href="https://wa.me/5571991213098"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--md-on-surface)]"
+            >
+              71 99121-3098
+            </a>
+            )
           </p>
           <div className="flex flex-wrap items-center justify-center gap-5">
             <Link
