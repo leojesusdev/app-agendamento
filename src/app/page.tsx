@@ -93,7 +93,7 @@ const perguntas = [
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)]">
+    <div id="topo" className="min-h-screen bg-[var(--md-bg)] text-[var(--md-on-surface)]">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
@@ -105,14 +105,26 @@ export default function LandingPage() {
               <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[var(--md-on-surface)]">
                 Corte Agendado
               </span>
-              <span className="ml-2 hidden sm:inline-block rounded-md bg-[var(--md-surface-container-high)] px-2 py-0.5 text-xs font-semibold text-[var(--md-on-surface-variant)]">
-                Plataforma
-              </span>
             </div>
           </Link>
 
+          <nav className="hidden items-center gap-1 md:flex">
+            {[
+              { href: "#como-funciona", label: "Como funciona" },
+              { href: "#plano", label: "Plano" },
+              { href: "#duvidas", label: "Dúvidas" },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-[var(--md-on-surface-variant)] transition hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
           <nav className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <ThemeToggle />
             <Link
               href="/admin"
               className="inline-flex items-center justify-center min-h-[44px] rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
@@ -123,7 +135,8 @@ export default function LandingPage() {
               href="/cadastro"
               className="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#D97706] px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#1A1308] whitespace-nowrap transition hover:bg-[#F59E0B]"
             >
-              Testar grátis
+              <span className="sm:hidden">Testar grátis</span>
+              <span className="hidden sm:inline">Testar 14 dias grátis</span>
             </Link>
           </nav>
         </div>
@@ -152,19 +165,13 @@ export default function LandingPage() {
               corta. O sistema agenda.
             </p>
 
-            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+            <div className="mt-8 flex justify-center">
               <Link
                 href="/cadastro"
                 className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-lg bg-[#D97706] px-7 text-base font-bold text-[#1A1308] shadow-lg shadow-[#D97706]/15 transition hover:bg-[#F59E0B]"
               >
                 Testar 14 dias grátis
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/admin"
-                className="inline-flex min-h-[52px] items-center justify-center rounded-lg border border-[var(--md-outline)] bg-[var(--md-surface-container)] px-7 text-base font-semibold text-[var(--md-on-surface)] transition hover:bg-[var(--md-surface-container-high)]"
-              >
-                Acessar meu painel
               </Link>
             </div>
 
@@ -200,7 +207,7 @@ export default function LandingPage() {
           </div>
 
           {/* Como funciona */}
-          <div className="mt-16">
+          <div id="como-funciona" className="mt-16 scroll-mt-24">
             <h2 className="text-center font-serif text-2xl font-bold text-[var(--md-on-surface)] sm:text-3xl">
               Comece em 3 passos
             </h2>
@@ -266,7 +273,7 @@ export default function LandingPage() {
           </div>
 
           {/* Pricing Card */}
-          <div className="mx-auto mt-16 max-w-lg rounded-[12px] border border-[var(--md-outline)] bg-[var(--md-surface-container)] p-7 sm:p-8 shadow-2xl">
+          <div id="plano" className="mx-auto mt-16 max-w-lg scroll-mt-24 rounded-[12px] border border-[var(--md-outline)] bg-[var(--md-surface-container)] p-7 sm:p-8 shadow-2xl">
             <div className="text-center">
               <p className="text-xs font-bold uppercase tracking-widest text-[var(--md-on-surface-variant)]">
                 Plano Único Completo
@@ -314,7 +321,7 @@ export default function LandingPage() {
               href="/cadastro"
               className="mt-8 flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#D97706] text-base font-bold text-[#1A1308] transition hover:bg-[#F59E0B]"
             >
-              Começar meus 14 dias grátis
+              Testar 14 dias grátis
             </Link>
             <p className="mt-3 text-center text-xs text-[var(--md-on-surface-variant)]">
               Você só paga se decidir continuar depois do teste.
@@ -322,7 +329,7 @@ export default function LandingPage() {
           </div>
 
           {/* FAQ */}
-          <div className="mx-auto mt-16 max-w-3xl">
+          <div id="duvidas" className="mx-auto mt-16 max-w-3xl scroll-mt-24">
             <h2 className="text-center font-serif text-2xl font-bold text-[var(--md-on-surface)] sm:text-3xl">
               Perguntas frequentes
             </h2>
@@ -373,11 +380,23 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-5">
             <Link
+              href="/cadastro"
+              className="inline-flex min-h-[48px] items-center font-bold text-[var(--md-primary)] hover:text-[var(--md-on-surface)]"
+            >
+              Testar 14 dias grátis
+            </Link>
+            <Link
               href="/admin"
               className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
             >
-              Painel da Barbearia
+              Entrar
             </Link>
+            <a
+              href="#topo"
+              className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
+            >
+              Voltar ao topo
+            </a>
             <Link
               href="/termos"
               className="inline-flex min-h-[48px] items-center hover:text-[var(--md-on-surface)]"
@@ -390,6 +409,7 @@ export default function LandingPage() {
             >
               Privacidade
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </footer>
