@@ -279,7 +279,7 @@ export function validateRegistrationFields(input: RegisterFields): {
   // 4. Senha
   const pwd = getPasswordChecks(password);
   if (!pwd.minLength) {
-    errors.password = "A senha deve ter pelo menos 8 caracteres.";
+    errors.password = `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
   } else if (password.length > 72) {
     errors.password = "A senha deve ter no máximo 72 caracteres.";
   } else if (!pwd.hasLetter || !pwd.hasNumber) {
